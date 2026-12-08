@@ -124,21 +124,22 @@ document.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------ home
 
-function stockTable(rows, emptyText) {
-  if (!rows.length) return `<p class="empty">${emptyText}</p>`;
-  return `<div class="scroll"><table>
-    <thead><tr><th>Stock</th><th>Price</th><th>Change</th><th>$ Volume</th></tr></thead>
-    <tbody>${rows.map((s) => `
-      <tr class="link" data-s="${esc(s.s)}">
-        <td><b>${esc(s.s)}</b><span class="sub">${esc(s.n)}</span></td>
-        <td class="num">${fmtPrice(s.p)}</td>
-        <td class="num ${cls(s.c)}">${fmtPct(s.c)}</td>
-        <td class="num">${fmtBig(s.p != null && s.v != null ? s.p * s.v : null)}</td>
-      </tr>`).join("")}</tbody></table></div>`;
+// A tiny line of the last month of closes, coloured by direction.
+function sparkline(k) {
+  if (!k || k.length < 2) return `<svg class="spark" viewBox="0 0 80 28"></svg>`;
+  const min = Math.min(...k), max = Math.max(...k), span = max - min || 1;
+  const pts = k.map((v, i) => `${(i / (k.length - 1)) * 80},${26 - ((v - min) / span) * 24}`).join(" ");
+  return `<svg class="spark ${k[k.length - 1] >= k[0] ? "up" : "down"}" viewBox="0 0 80 28" preserveAspectRatio="none"><polyline points="${pts}"/></svg>`;
 }
 
-function bindRows(root) {
-  root.querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => go(tr.dataset.s)));
+function stockList(rows, emptyText) {
+  if (!rows.length) return `<p class="empty">${emptyText}</p>`;
+  return `<ul class="list">${rows.map((s) => `
+    <li><a href="#/s/${esc(s.s)}">
+      <span class="who"><b>${esc(s.s)}</b><small>${esc(s.n)}</small></span>
+      ${sparkline(s.k)}
+      <span class="px"><b class="num">$${fmtPrice(s.p)}</b><span class="pill num ${cls(s.c)}">${fmtPct(s.c)}</span></span>
+    </a></li>`).join("")}</ul>`;
 }
 
 async function renderHome() {
@@ -146,101 +147,93 @@ async function renderHome() {
   app.innerHTML = `<p class="muted">Loading…</p>`;
   let idx;
   try { idx = await loadIndex(); } catch {
-    app.innerHTML = `<div class="panel"><p>Market data has not been generated yet. It is built once a day; check back soon.</p></div>`;
+    app.innerHTML = `<p class="empty">Market data has not been generated yet. It is built once a day; check back soon.</p>`;
     return;
   }
   const watch = getWatch().map((s) => BY_SYM.get(s)).filter(Boolean);
   // Movers: skip penny stocks and thinly traded names, whose swings are mostly noise.
   const dollarVol = (s) => (s.p || 0) * (s.v || 0);
   const liquid = idx.stocks.filter((s) => s.p != null && s.c != null && s.p >= 2 && dollarVol(s) >= 5e6);
-  const gainers = liquid.filter((s) => s.c > 0).sort((a, b) => b.c - a.c).slice(0, 8);
-  const losers = liquid.filter((s) => s.c < 0).sort((a, b) => a.c - b.c).slice(0, 8);
-  const active = idx.stocks.filter((s) => s.p != null).sort((a, b) => dollarVol(b) - dollarVol(a)).slice(0, 10);
+  const gainers = liquid.filter((s) => s.c > 0).sort((a, b) => b.c - a.c).slice(0, 6);
+  const losers = liquid.filter((s) => s.c < 0).sort((a, b) => a.c - b.c).slice(0, 6);
+  const active = idx.stocks.filter((s) => s.p != null).sort((a, b) => dollarVol(b) - dollarVol(a)).slice(0, 8);
+  const ups = idx.stocks.filter((s) => s.c > 0).length, downs = idx.stocks.filter((s) => s.c < 0).length;
+  const asOf = idx.asOf ? fmtDate(idx.asOf) : "";
 
   app.innerHTML = `
     <section class="hero">
-      <h1>Free Nasdaq stock data</h1>
-      <p>End-of-day prices, charts and returns for ${idx.count.toLocaleString("en-US")} Nasdaq-listed stocks. No sign-up. Press <b>/</b> to search.</p>
+      <p class="eyebrow">Nasdaq · close of ${asOf}</p>
+      <h1>${ups.toLocaleString("en-US")} stocks up, ${downs.toLocaleString("en-US")} down.</h1>
+      <p class="muted">Free end-of-day prices, charts and returns for ${idx.count.toLocaleString("en-US")} Nasdaq stocks. No sign-up. Press <kbd>/</kbd> to search.</p>
     </section>
-    <section class="panel">
-      <h2>Your watchlist</h2>
-      ${stockTable(watch, "Your watchlist is empty. Open a stock and press ☆ Watch to add it. The list stays in this browser.")}
-    </section>
-    <div class="grid2">
-      <section class="panel"><h2>Top gainers</h2>${stockTable(gainers, "No data.")}</section>
-      <section class="panel"><h2>Top losers</h2>${stockTable(losers, "No data.")}</section>
-    </div>
-    <section class="panel" style="margin-top:20px"><h2>Most traded</h2>${stockTable(active, "No data.")}</section>`;
-  bindRows(app);
+    <div class="cols">
+      <div>
+        <section class="block"><h2>Top gainers</h2>${stockList(gainers, "No data.")}</section>
+        <section class="block"><h2>Top losers</h2>${stockList(losers, "No data.")}</section>
+        <section class="block"><h2>Most traded</h2>${stockList(active, "No data.")}</section>
+      </div>
+      <aside class="side">
+        <section class="card"><h2>Watchlist</h2>${stockList(watch, "Open a stock and tap <b>+ Watch</b> to keep it here. Your list stays in this browser.")}</section>
+      </aside>
+    </div>`;
 }
 
 // ------------------------------------------------------------ chart
 
-const RANGES = [["1M", 21], ["3M", 63], ["6M", 126], ["1Y", 252], ["2Y", 504], ["5Y", 1260]];
+const RANGES = [["1W", 5], ["1M", 21], ["3M", 63], ["YTD", "ytd"], ["1Y", 252], ["2Y", 504]];
 
-function drawChart(el, prices, days) {
-  const pts = prices.slice(-days);
-  if (pts.length < 2) { el.innerHTML = `<p class="empty">No price history available.</p>`; return; }
-  const W = el.clientWidth || 800, H = el.clientHeight || 320;
-  const pad = { l: 8, r: 56, t: 10, b: 24 };
-  const vals = pts.map((p) => p[1]);
-  let min = Math.min(...vals), max = Math.max(...vals);
-  const span = max - min || max * 0.01 || 1;
-  min -= span * 0.06; max += span * 0.06;
-  const x = (i) => pad.l + (i / (pts.length - 1)) * (W - pad.l - pad.r);
-  const y = (v) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
-  const upTrend = vals[vals.length - 1] >= vals[0];
-  const color = getComputedStyle(document.documentElement).getPropertyValue(upTrend ? "--up" : "--down").trim();
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
-  const area = `${line}L${x(pts.length - 1).toFixed(1)},${H - pad.b}L${x(0).toFixed(1)},${H - pad.b}Z`;
-
-  // Four horizontal gridlines with price labels.
-  let grid = "";
-  for (let k = 0; k <= 3; k++) {
-    const v = min + ((max - min) * k) / 3;
-    const yy = y(v);
-    grid += `<line class="gridline" x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}"/>`;
-    grid += `<text class="axis" x="${W - pad.r + 6}" y="${yy + 4}">${fmtPrice(v)}</text>`;
+function sliceRange(prices, r) {
+  if (r === "ytd") {
+    const year = prices.length ? prices[prices.length - 1][0].slice(0, 4) : "";
+    const i = prices.findIndex((p) => p[0] >= `${year}-01-01`);
+    return prices.slice(Math.max(0, i - 1)); // start from the last close of the previous year
   }
-  // Date labels at the start, middle and end.
-  let dates = "";
-  [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach((i, k) => {
-    const anchor = ["start", "middle", "end"][k];
-    dates += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="${anchor}">${fmtDate(pts[i][0])}</text>`;
-  });
+  return prices.slice(-(r + 1));
+}
 
+// Draws a clean line chart. onScrub(point | null) is called as the pointer moves.
+function drawChart(el, pts, onScrub) {
+  if (pts.length < 2) { el.innerHTML = `<p class="empty">No price history available yet.</p>`; return; }
+  const W = el.clientWidth || 800, H = el.clientHeight || 340, pad = 12;
+  const vals = pts.map((p) => p[1]);
+  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || max * 0.01 || 1;
+  const x = (i) => (i / (pts.length - 1)) * W;
+  const y = (v) => pad + (1 - (v - min) / span) * (H - pad * 2);
+  const up = vals[vals.length - 1] >= vals[0];
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const base = y(vals[0]);
+
+  el.className = `chart ${up ? "up" : "down"}`;
   el.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Price chart">
-      <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
-      </linearGradient></defs>
-      ${grid}
-      <path d="${area}" fill="url(#fill)"/>
-      <path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
-      ${dates}
-      <line id="cx" y1="${pad.t}" y2="${H - pad.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle id="cd" r="4" fill="${color}" visibility="hidden"/>
+      <line class="base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+      <path class="line" d="${line}"/>
+      <line class="cursor" y1="0" y2="${H}" visibility="hidden"/>
+      <circle class="dot" r="5" visibility="hidden"/>
     </svg>
-    <div class="tip" hidden></div>`;
+    <div class="when" hidden></div>`;
 
-  const svg = el.querySelector("svg"), tip = el.querySelector(".tip");
-  const cx = svg.querySelector("#cx"), cd = svg.querySelector("#cd");
-  const hide = () => { tip.hidden = true; cx.setAttribute("visibility", "hidden"); cd.setAttribute("visibility", "hidden"); };
-  svg.addEventListener("pointermove", (e) => {
+  const svg = el.querySelector("svg"), cur = svg.querySelector(".cursor"), dot = svg.querySelector(".dot");
+  const when = el.querySelector(".when");
+  const move = (clientX) => {
     const rect = svg.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * W;
-    const i = Math.max(0, Math.min(pts.length - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (pts.length - 1))));
-    const p = pts[i], xx = x(i), yy = y(p[1]);
-    cx.setAttribute("x1", xx); cx.setAttribute("x2", xx); cx.setAttribute("visibility", "visible");
-    cd.setAttribute("cx", xx); cd.setAttribute("cy", yy); cd.setAttribute("visibility", "visible");
-    const ch = (p[1] - pts[0][1]) / pts[0][1];
-    tip.innerHTML = `<b class="num">${fmtPrice(p[1])}</b> <span class="num ${cls(ch)}">${fmtPct(ch)}</span><br><span class="muted">${fmtDate(p[0])}</span>`;
-    tip.hidden = false;
-    const left = (xx / W) * rect.width;
-    tip.style.left = Math.min(Math.max(left - tip.offsetWidth / 2, 0), rect.width - tip.offsetWidth) + "px";
-    tip.style.top = "0px";
-  });
-  svg.addEventListener("pointerleave", hide);
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round(((clientX - rect.left) / rect.width) * (pts.length - 1))));
+    const xx = x(i);
+    cur.setAttribute("x1", xx); cur.setAttribute("x2", xx); cur.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", xx); dot.setAttribute("cy", y(pts[i][1])); dot.setAttribute("visibility", "visible");
+    when.textContent = fmtDate(pts[i][0]);
+    when.hidden = false;
+    when.style.left = Math.min(Math.max((xx / W) * rect.width - when.offsetWidth / 2, 0), rect.width - when.offsetWidth) + "px";
+    onScrub(pts[i], pts[0]);
+  };
+  const leave = () => {
+    cur.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); when.hidden = true;
+    onScrub(null, pts[0]);
+  };
+  svg.addEventListener("pointermove", (e) => move(e.clientX));
+  svg.addEventListener("pointerdown", (e) => move(e.clientX));
+  svg.addEventListener("pointerleave", leave);
+  svg.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") leave(); });
 }
 
 // ------------------------------------------------------------ stock page
@@ -251,48 +244,65 @@ async function renderStock(sym) {
   loadIndex().catch(() => null);
   const d = await loadStock(sym);
   if (!d) {
-    app.innerHTML = `<div class="panel"><h2>${esc(sym)} not found</h2><p class="muted">This symbol is not in our Nasdaq list. Try the search box above.</p></div>`;
+    app.innerHTML = `<section class="hero"><h1>${esc(sym)} not found</h1><p class="muted">This symbol is not in our Nasdaq list. Try the search box above.</p></section>`;
     return;
   }
-  document.title = `${d.symbol} ${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
+  document.title = `${d.symbol} $${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
   const watching = getWatch().includes(d.symbol);
+  let range = 252;
 
   app.innerHTML = `
-    <section class="quote-head">
+    <div class="cols">
       <div>
-        <div class="sym">${esc(d.symbol)} · Nasdaq</div>
-        <h1>${esc(d.name)}</h1>
+        <section class="quote">
+          <p class="eyebrow">${esc(d.symbol)} · Nasdaq</p>
+          <h1>${esc(d.name)}</h1>
+          <div class="big num" id="big">$${fmtPrice(d.last)}</div>
+          <div class="delta num" id="delta"></div>
+        </section>
+        <div class="chart" id="chart"></div>
+        <div class="ranges" role="group" aria-label="Chart range">
+          ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${k}</button>`).join("")}
+        </div>
+        <section class="block" id="stats">${statsHtml(d)}</section>
+        <p class="note">${d.prices.length ? `End-of-day prices from Massive. Close of ${fmtDate(d.asOf)}.` : "No price data for this symbol yet."}</p>
       </div>
-      <div style="text-align:right">
-        <div><span class="price num">${fmtPrice(d.last)}</span><span class="chg num ${cls(d.change)}">${d.change == null ? "" : (d.change > 0 ? "+" : "") + fmtPrice(d.change)} (${fmtPct(d.changePct)})</span></div>
-        <div class="asof">Close of ${fmtDate(d.asOf)} · USD</div>
-      </div>
-    </section>
-    <section class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-        <div class="ranges" role="group" aria-label="Chart range">${RANGES.map(([k]) => `<button data-r="${k}" aria-pressed="${k === "1Y"}">${k}</button>`).join("")}</div>
-        <button class="star" aria-pressed="${watching}">${watching ? "★ Watching" : "☆ Watch"}</button>
-      </div>
-      <div class="chart" id="chart"></div>
-      ${d.prices.length && d.prices.length < 250 ? `<p class="note">Price history starts ${fmtDate(d.prices[0][0])} and grows each day until it covers two years.</p>` : ""}
-    </section>
-    <section class="panel" id="stats">${statsHtml(d)}</section>
-    <p class="note">${d.prices.length ? "End-of-day prices from Massive." : "No price data for this symbol yet."}</p>`;
+      <aside class="side">
+        <section class="card">
+          <div class="row"><span class="muted">Last close</span><b class="num">$${fmtPrice(d.last)}</b></div>
+          <div class="row"><span class="muted">Day change</span><b class="num ${cls(d.change)}">${fmtPct(d.changePct)}</b></div>
+          <button class="watch" aria-pressed="${watching}">${watching ? "✓ Watching" : "+ Watch"}</button>
+        </section>
+      </aside>
+    </div>`;
 
-  const chartEl = document.getElementById("chart");
-  let days = 252;
-  const draw = () => drawChart(chartEl, d.prices, days);
+  const chartEl = document.getElementById("chart"), big = document.getElementById("big"), delta = document.getElementById("delta");
+  const label = () => ({ 5: "Past week", 21: "Past month", 63: "Past 3 months", ytd: "Year to date", 252: "Past year", 504: "Past 2 years" })[range];
+  const showDelta = (p, first, text) => {
+    const ch = p[1] - first[1], pct = first[1] ? ch / first[1] : null;
+    delta.className = `delta num ${cls(ch)}`;
+    delta.innerHTML = `${ch >= 0 ? "+" : "−"}$${fmtPrice(Math.abs(ch))} (${fmtPct(pct)}) <span class="muted">${text}</span>`;
+  };
+  const draw = () => {
+    const pts = sliceRange(d.prices, range);
+    document.body.dataset.trend = pts.length > 1 && pts[pts.length - 1][1] < pts[0][1] ? "down" : "up";
+    if (pts.length > 1) showDelta(pts[pts.length - 1], pts[0], label());
+    drawChart(chartEl, pts, (p, first) => {
+      if (p) { big.textContent = `$${fmtPrice(p[1])}`; showDelta(p, first, fmtDate(p[0])); }
+      else { big.textContent = `$${fmtPrice(d.last)}`; showDelta(pts[pts.length - 1], first, label()); }
+    });
+  };
   draw();
   app.querySelectorAll(".ranges button").forEach((b) => b.addEventListener("click", () => {
     app.querySelectorAll(".ranges button").forEach((o) => o.setAttribute("aria-pressed", o === b));
-    days = Object.fromEntries(RANGES)[b.dataset.r];
+    range = Object.fromEntries(RANGES)[b.dataset.r];
     draw();
   }));
-  const star = app.querySelector(".star");
-  star.addEventListener("click", () => {
+  const btn = app.querySelector(".watch");
+  btn.addEventListener("click", () => {
     const on = toggleWatch(d.symbol);
-    star.setAttribute("aria-pressed", on);
-    star.textContent = on ? "★ Watching" : "☆ Watch";
+    btn.setAttribute("aria-pressed", on);
+    btn.textContent = on ? "✓ Watching" : "+ Watch";
   });
   let t;
   window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 120); };
@@ -343,6 +353,7 @@ function statsHtml(d) {
 
 function route() {
   window.onresize = null;
+  delete document.body.dataset.trend;
   const m = location.hash.match(/^#\/s\/([A-Za-z0-9.\-]+)/);
   if (m) renderStock(m[1]); else renderHome();
   window.scrollTo(0, 0);

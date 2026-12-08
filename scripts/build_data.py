@@ -241,7 +241,9 @@ def build_stock(stock, days, out_dir):
     }
     write_json(os.path.join(out_dir, "t", f"{sym}.json"), doc)
     return {"s": sym, "n": stock["name"], "p": last, "c": doc["changePct"],
-            "v": prices[-1][2] if prices else None}
+            "v": prices[-1][2] if prices else None,
+            # Last 30 closes for the small sparkline in lists.
+            "k": [round(p[1], 2) for p in prices[-30:]]}
 
 
 def main():
