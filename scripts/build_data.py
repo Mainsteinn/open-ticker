@@ -12,7 +12,7 @@ everything again. Price history therefore grows run by run until it covers
 MAX_DAYS trading days.
 
 Financials are not built here: SEC EDGAR refuses requests from GitHub's shared
-runners. The Pages Function in functions/api/financials reads them on demand.
+runners, so the site shows prices only for now.
 
 Output (under --out, default site/data):
   index.json            one row per stock for search, movers and the watchlist

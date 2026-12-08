@@ -160,7 +160,7 @@ async function renderHome() {
   app.innerHTML = `
     <section class="hero">
       <h1>Free Nasdaq stock data</h1>
-      <p>Prices, charts, key ratios and five years of financial statements for ${idx.count.toLocaleString("en-US")} Nasdaq-listed stocks. No sign-up. Press <b>/</b> to search.</p>
+      <p>End-of-day prices, charts and returns for ${idx.count.toLocaleString("en-US")} Nasdaq-listed stocks. No sign-up. Press <b>/</b> to search.</p>
     </section>
     <section class="panel">
       <h2>Your watchlist</h2>
@@ -245,21 +245,6 @@ function drawChart(el, prices, days) {
 
 // ------------------------------------------------------------ stock page
 
-const FIN_ROWS = [
-  ["Revenue", "revenue", fmtBig],
-  ["Gross profit", "grossProfit", fmtBig],
-  ["Operating income", "operatingIncome", fmtBig],
-  ["Net income", "netIncome", fmtBig],
-  ["EPS (diluted)", "epsDiluted", fmtPrice],
-  ["Operating cash flow", "operatingCashFlow", fmtBig],
-  ["Capital expenditure", "capex", fmtBig],
-  ["Cash", "cash", fmtBig],
-  ["Total assets", "totalAssets", fmtBig],
-  ["Total liabilities", "totalLiabilities", fmtBig],
-  ["Long-term debt", "longTermDebt", fmtBig],
-  ["Shareholders' equity", "equity", fmtBig],
-];
-
 async function renderStock(sym) {
   sym = sym.toUpperCase();
   app.innerHTML = `<p class="muted">Loading ${esc(sym)}…</p>`;
@@ -291,8 +276,7 @@ async function renderStock(sym) {
       <div class="chart" id="chart"></div>
       ${d.prices.length && d.prices.length < 250 ? `<p class="note">Price history starts ${fmtDate(d.prices[0][0])} and grows each day until it covers two years.</p>` : ""}
     </section>
-    <section class="panel" id="stats">${statsHtml(d, null)}</section>
-    <section class="panel" id="fin"><h2>Financials (annual, USD)</h2><p class="empty">Loading financials from SEC EDGAR…</p></section>
+    <section class="panel" id="stats">${statsHtml(d)}</section>
     <p class="note">${d.prices.length ? "End-of-day prices from Massive." : "No price data for this symbol yet."}</p>`;
 
   const chartEl = document.getElementById("chart");
@@ -312,84 +296,47 @@ async function renderStock(sym) {
   });
   let t;
   window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 120); };
-
-  // Financials come from SEC EDGAR through our Pages Function, cached for a day.
-  let fin = null;
-  try {
-    const r = await fetch(`api/financials/${encodeURIComponent(d.symbol)}`);
-    fin = r.ok ? await r.json() : { error: true };
-  } catch { fin = { error: true }; }
-  if (location.hash !== `#/s/${sym}` && location.hash.toUpperCase() !== `#/S/${sym}`) return; // user moved on
-  document.getElementById("stats").innerHTML = statsHtml(d, fin);
-  document.getElementById("fin").innerHTML = finHtml(fin);
 }
 
-function div(a, b) { return a == null || b == null || b === 0 ? null : a / b; }
-
-function computeRatios(price, fin) {
-  const ys = fin?.years || [];
-  if (!ys.length) return {};
-  const y = ys[ys.length - 1], prev = ys[ys.length - 2];
-  const equity = y.equity > 0 ? y.equity : null;
-  const mcap = price && fin.shares ? price * fin.shares : null;
-  const fcf = y.operatingCashFlow != null ? y.operatingCashFlow - (y.capex || 0) : null;
-  return {
-    marketCap: mcap,
-    pe: y.epsDiluted > 0 ? div(price, y.epsDiluted) : null,
-    ps: div(mcap, y.revenue),
-    pb: div(mcap, equity),
-    pfcf: fcf > 0 ? div(mcap, fcf) : null,
-    grossMargin: div(y.grossProfit, y.revenue),
-    operatingMargin: div(y.operatingIncome, y.revenue),
-    netMargin: div(y.netIncome, y.revenue),
-    roe: div(y.netIncome, equity),
-    debtToEquity: div(y.totalLiabilities, equity),
-    dividendYield: div(y.dividendsPerShare, price),
-    revenueGrowth: prev && y.revenue && prev.revenue ? (y.revenue - prev.revenue) / prev.revenue : null,
-    fiscalYearEnd: y.end,
-  };
+// Return over the last n trading days, or null when history is too short.
+function periodReturn(prices, n) {
+  if (prices.length <= n) return null;
+  const a = prices[prices.length - 1 - n][1], b = prices[prices.length - 1][1];
+  return a ? (b - a) / a : null;
 }
 
-function statsHtml(d, fin) {
-  const r = computeRatios(d.last, fin);
-  const wait = fin ? null : "…";
-  const v = (x, f) => wait || f(x);
+function ytdReturn(prices) {
+  if (!prices.length) return null;
+  const year = prices[prices.length - 1][0].slice(0, 4);
+  const prevYear = prices.filter((p) => p[0] < `${year}-01-01`);
+  if (!prevYear.length) return null;
+  const a = prevYear[prevYear.length - 1][1];
+  return (prices[prices.length - 1][1] - a) / a;
+}
+
+function statsHtml(d) {
+  const p = d.prices;
+  const vols = p.slice(-20).map((x) => x[2]);
+  const avgVol = vols.length ? vols.reduce((s, v) => s + v, 0) / vols.length : null;
+  const last = p.length ? p[p.length - 1] : null;
+  const ret = (x) => `<span class="${cls(x)}">${fmtPct(x)}</span>`;
   const stats = [
-    ["Market cap", v(r.marketCap, fmtBig)],
-    ["P/E", v(r.pe, fmtRatio)],
-    ["Price / sales", v(r.ps, fmtRatio)],
-    ["Price / book", v(r.pb, fmtRatio)],
-    ["Price / FCF", v(r.pfcf, fmtRatio)],
-    ["Dividend yield", wait || (r.dividendYield ? fmtPct(r.dividendYield, false) : "–")],
-    ["Gross margin", v(r.grossMargin, (x) => fmtPct(x, false))],
-    ["Operating margin", v(r.operatingMargin, (x) => fmtPct(x, false))],
-    ["Net margin", v(r.netMargin, (x) => fmtPct(x, false))],
-    ["Return on equity", v(r.roe, (x) => fmtPct(x, false))],
-    ["Liabilities / equity", v(r.debtToEquity, fmtRatio)],
-    ["Revenue growth", v(r.revenueGrowth, fmtPct)],
+    ["1 week", ret(periodReturn(p, 5))],
+    ["1 month", ret(periodReturn(p, 21))],
+    ["3 months", ret(periodReturn(p, 63))],
+    ["6 months", ret(periodReturn(p, 126))],
+    ["1 year", ret(periodReturn(p, 252))],
+    ["Year to date", ret(ytdReturn(p))],
     ["52-week high", fmtPrice(d.high52)],
     ["52-week low", fmtPrice(d.low52)],
-    ["Volume", fmtBig(d.prices.length ? d.prices[d.prices.length - 1][2] : null)],
-    ["Shares outstanding", v(fin?.shares, fmtBig)],
+    ["From 52-week high", d.high52 && d.last ? ret((d.last - d.high52) / d.high52) : "–"],
+    ["Volume", fmtBig(last ? last[2] : null)],
+    ["Avg. volume (20 days)", fmtBig(avgVol)],
+    ["Dollar volume", fmtBig(last ? last[1] * last[2] : null)],
   ];
-  const note = r.fiscalYearEnd
-    ? `Ratios use the last close and the fiscal year ended ${fmtDate(r.fiscalYearEnd)} from the company's annual report.`
-    : fin?.error ? "Ratios will appear once the company's financials load."
-    : fin ? "Ratios need the company's annual report, which is not available here." : "";
   return `<h2>Key statistics</h2>
     <dl class="stats">${stats.map(([k, x]) => `<div class="stat"><dt>${k}</dt><dd class="num">${x}</dd></div>`).join("")}</dl>
-    ${note ? `<p class="note">${note}</p>` : ""}`;
-}
-
-function finHtml(fin) {
-  const ys = fin?.years || [];
-  if (fin?.error) return `<h2>Financials (annual, USD)</h2><p class="empty">Financials could not be loaded right now. Try again later.</p>`;
-  if (!ys.length) return `<h2>Financials (annual, USD)</h2><p class="empty">No US GAAP annual filings found for this company. Many foreign issuers file under IFRS, which is not covered yet.</p>`;
-  return `<h2>Financials (annual, USD)</h2><div class="scroll"><table>
-      <thead><tr><th>Fiscal year end</th>${ys.map((y) => `<th>${fmtDate(y.end)}</th>`).join("")}</tr></thead>
-      <tbody>${FIN_ROWS.map(([label, key, f]) => `<tr><td>${label}</td>${ys.map((y) => `<td class="num">${f(y[key])}</td>`).join("")}</tr>`).join("")}</tbody>
-    </table></div>
-    <p class="note">From SEC EDGAR XBRL filings${fin.cik ? ` · <a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${fin.cik}&type=10-K" rel="noopener">see filings</a>` : ""}.</p>`;
+    ${p.length && p.length < 252 ? `<p class="note">The 52-week figures cover the history held so far, from ${fmtDate(p[0][0])}.</p>` : ""}`;
 }
 
 // ------------------------------------------------------------ router

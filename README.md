@@ -1,11 +1,9 @@
 # Open Ticker
 
 Free, sign-up-free stock data for Nasdaq-listed companies: search, price charts,
-key ratios, five years of annual financial statements and a watchlist that stays
-in your browser.
+returns and volume, and a watchlist that stays in your browser.
 
-Prices are end of day. Financials come from SEC EDGAR filings. Nothing on the
-site is investment advice.
+Prices are end of day. Nothing on the site is investment advice.
 
 ## How it works
 
@@ -14,21 +12,15 @@ site is investment advice.
   static JSON under `site/data/` and reads back the price days the live site
   already has, so history grows by itself up to two years. It uses only the
   Python standard library.
-- `functions/api/financials/[sym].js` is a Cloudflare Pages Function. When a
-  stock page opens, it reads annual US GAAP financials from the SEC
-  companyfacts API and caches them at the edge for a day. Ratios are computed
-  in the browser from those figures and the last close. (SEC refuses requests
-  from GitHub's shared runners, so this cannot happen in the daily job.)
-- `site/` is a plain HTML, CSS and JavaScript front end with no build step.
 - `.github/workflows/deploy.yml` runs Tuesday to Saturday at 02:30 UTC, after
-  Massive publishes the previous session's closes, and deploys `site/` with the
-  function to Cloudflare Pages.
+  Massive publishes the previous session's closes, and deploys `site/` to
+  Cloudflare Pages.
 
 ## Run locally
 
 ```sh
 MASSIVE_API_KEY=... python3 scripts/build_data.py --limit 25   # quick test
-npx wrangler pages dev site                # serves the site and the function
+python3 -m http.server -d site 8000        # open http://localhost:8000
 ```
 
 ## Deploy setup
@@ -48,8 +40,8 @@ fast test run.
   shows as a jump in the chart.
 - The free Massive plan is meant for individual use; check its terms before
   promoting the site widely.
-- Companies that file under IFRS (many foreign issuers) have no financials yet.
-- Ratios use the latest fiscal year, not trailing twelve months.
+- No financial statements or valuation ratios yet. SEC EDGAR refuses requests
+  from GitHub's and Cloudflare's servers, so they need another source.
 - Data sources are free and unofficial; a day's update can fail if one of them
   blocks requests.
 
