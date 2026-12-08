@@ -238,6 +238,28 @@ function drawChart(el, pts, onScrub) {
 
 // ------------------------------------------------------------ stock page
 
+// TradingView's free embeddable widget shows today's delayed price and chart.
+// It loads TradingView's own script; the data and its licensing are theirs.
+function mountIntraday(el, symbol) {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  el.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>`;
+  const script = document.createElement("script");
+  script.src = "https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js";
+  script.async = true;
+  script.textContent = JSON.stringify({
+    symbol: `NASDAQ:${symbol}`,
+    width: "100%",
+    height: 220,
+    locale: "en",
+    dateRange: "1D",
+    colorTheme: dark ? "dark" : "light",
+    isTransparent: true,
+    autosize: false,
+    largeChartUrl: "",
+  });
+  el.firstElementChild.appendChild(script);
+}
+
 async function renderStock(sym) {
   sym = sym.toUpperCase();
   app.innerHTML = `<p class="muted">Loading ${esc(sym)}…</p>`;
@@ -273,6 +295,11 @@ async function renderStock(sym) {
           <div class="row"><span class="muted">Day change</span><b class="num ${cls(d.change)}">${fmtPct(d.changePct)}</b></div>
           <button class="watch" aria-pressed="${watching}">${watching ? "✓ Watching" : "+ Watch"}</button>
         </section>
+        <section class="card intraday">
+          <h2>Today</h2>
+          <p class="note">Intraday price, delayed. Provided by TradingView.</p>
+          <div id="tv"></div>
+        </section>
       </aside>
     </div>`;
 
@@ -298,6 +325,7 @@ async function renderStock(sym) {
     range = Object.fromEntries(RANGES)[b.dataset.r];
     draw();
   }));
+  mountIntraday(document.getElementById("tv"), d.symbol);
   const btn = app.querySelector(".watch");
   btn.addEventListener("click", () => {
     const on = toggleWatch(d.symbol);
