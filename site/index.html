@@ -3,28 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Ticker · Free Nasdaq stock data</title>
-  <meta name="description" content="Free end-of-day prices, charts and returns for Nasdaq-listed stocks.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23146c5c'/%3E%3Cpath d='M6 22l6-7 5 4 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Open Ticker · Free market data</title>
+  <meta name="description" content="Free daily prices, charts and returns for Nasdaq stocks, US ETFs with holdings, crypto and commodities.">
+  <meta name="theme-color" content="#5b5bd6">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235b5bd6'/%3E%3Cpath d='M6 22l6-7 5 4 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#/">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M6 22l6-7 5 4 9-10"/></svg>
-      <span>Open Ticker</span>
-    </a>
-    <div class="search">
-      <input id="q" type="search" placeholder="Search stocks" autocomplete="off" spellcheck="false" aria-label="Search stocks">
-      <ul id="suggest" role="listbox" hidden></ul>
+    <div class="top-row">
+      <a class="brand" href="#/stocks">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M6 22l6-7 5 4 9-10"/></svg>
+        <span>Open Ticker</span>
+      </a>
+      <nav class="tabs" aria-label="Asset classes">
+        <a href="#/stocks" data-c="stocks">Stocks</a>
+        <a href="#/etfs" data-c="etfs">ETFs</a>
+        <a href="#/crypto" data-c="crypto">Crypto</a>
+        <a href="#/commodities" data-c="commodities">Commodities</a>
+      </nav>
+      <div class="search">
+        <input id="q" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search">
+        <ul id="suggest" role="listbox" hidden></ul>
+      </div>
     </div>
   </header>
 
   <main id="app" aria-live="polite"></main>
 
   <footer class="foot">
-    <p>End-of-day prices, delayed. Not investment advice; check figures before relying on them.</p>
-    <p><span id="updated"></span> · Built by Mainstein</p>
+    <p>Stock and ETF prices from Massive · Crypto from <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a> · Spot commodities from <a href="https://fred.stlouisfed.org" rel="noopener">FRED</a> · ETF holdings from Alpha Vantage</p>
+    <p>Daily data, may be delayed. Not investment advice. <span id="updated"></span> · Built by Mainstein</p>
   </footer>
 
   <script src="assets/app.js"></script>
