@@ -671,6 +671,7 @@ async function renderDetail(kind, id) {
     draw();
   }));
   if (d.type === "stock" || d.type === "etf") loadNews(d.symbol);
+  detailExtras(d, kind, id);
   const btn = app.querySelector(".watch");
   btn.addEventListener("click", () => {
     const on = toggleWatch(key);
@@ -904,7 +905,9 @@ function route() {
   const h = location.hash;
   const st = h.match(/^#\/chart\/([scm])\/([^?]+)(?:\?(.+))?$/);
   const m = h.match(/^#\/([scm])\/(.+)$/);
-  if (st) renderStudio(st[1], decodeURIComponent(st[2]), st[3]);
+  const tl = h.match(/^#\/(screener|compare|alerts|calendar)(?:\?(.*))?$/);
+  if (tl) renderTool(tl[1], tl[2]);
+  else if (st) renderStudio(st[1], decodeURIComponent(st[2]), st[3]);
   else if (m) renderDetail(m[1], decodeURIComponent(m[2]));
   else {
     const c = (h.match(/^#\/(overview|stocks|etfs|crypto|commodities)/) || [])[1] || "overview";
@@ -988,3 +991,4 @@ applyStatic();
 window.addEventListener("hashchange", route);
 route();
 if (!legalAccepted()) showLegal(true);
+checkAlerts();

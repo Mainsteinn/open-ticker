@@ -17,6 +17,7 @@ runners, so the site shows prices only for now.
 Output (under --out, default site/data):
   index.json            one row per stock for search, movers and the watchlist
   t/<SYMBOL>.json       prices for one stock
+  calendar.json         upcoming earnings (Alpha Vantage) and dividends (Massive)
   days/index.json       trading days we hold, and dates known to be holidays
   days/<DATE>.json      closes and volumes of every Nasdaq stock on that day
 
@@ -53,7 +54,9 @@ MAX_DAYS = 504             # about two years of trading days, the free plan's hi
 MAX_NEW_DAYS = 50          # price days fetched per run; the free plan allows 5 calls a minute
 COMPLETE_MARKER = "SPY"    # a day file without this ETF predates ETF coverage and is fetched again
 CRYPTO_COUNT = 100         # top coins by market cap
-HOLDINGS_PER_RUN = 22      # Alpha Vantage's free plan allows 25 requests a day; 2 go to gold and silver
+HOLDINGS_PER_RUN = 21      # Alpha Vantage's free plan allows 25 requests a day; 2 go to gold and silver, 1 to earnings
+CALENDAR_DAYS = 60         # earnings and dividend dates shown ahead
+DIVIDEND_PAGES = 6         # pages of 1,000 dividends from Massive, at most
 NEWS_DAYS = 7              # news window shown on stock and ETF pages
 NEWS_PAGES = 8             # pages of 1,000 articles, at most
 NEWS_PER_TICKER = 12
@@ -343,7 +346,7 @@ def build_crypto(out_dir, key, caps=None):
         write_json(os.path.join(out_dir, "x", f"{c['id']}.json"), doc)
         rows.append({"s": doc["symbol"], "id": c["id"], "n": doc["name"], "p": last, "c": doc["changePct"],
                      "v": c.get("total_volume"), "m": c.get("market_cap"),
-                     "k": [p[1] for p in prices[-30:]]})
+                     "k": [p[1] for p in prices[-30:]], "x": tech([p[1] for p in prices], 365)})
     add_crypto_logos(out_dir, coins, rows)
     return rows
 
@@ -611,6 +614,96 @@ def update_holdings(out_dir, site_url, key, etf_rows):
     return profiles
 
 
+# ---------------------------------------------------------------- technical snapshot
+
+def tech(closes, per_year=252):
+    """A few indicators for the screener, from daily closes:
+    r RSI 14, a50/a200 distance from the 50/200-day averages, gx 50 above 200 (1) or below (-1),
+    h/l distance from the 52-week high and low, vo annualised volatility over 30 sessions."""
+    c = [v for v in closes if v]
+    if len(c) < 30:
+        return None
+    last, out = c[-1], {}
+    gains = losses = 0.0
+    for i in range(1, 15):
+        d = c[i] - c[i - 1]
+        gains += max(d, 0); losses += max(-d, 0)
+    g, l = gains / 14, losses / 14
+    for i in range(15, len(c)):
+        d = c[i] - c[i - 1]
+        g = (g * 13 + max(d, 0)) / 14; l = (l * 13 + max(-d, 0)) / 14
+    out["r"] = round(100.0 if l == 0 else 100 - 100 / (1 + g / l), 1)
+    sma = lambda n: sum(c[-n:]) / n
+    if len(c) >= 50:
+        out["a50"] = round(last / sma(50) - 1, 4)
+    if len(c) >= 200:
+        out["a200"] = round(last / sma(200) - 1, 4)
+        out["gx"] = 1 if sma(50) >= sma(200) else -1
+    year = c[-per_year:]
+    out["h"] = round(last / max(year) - 1, 4)
+    out["l"] = round(last / min(year) - 1, 4)
+    rets = [c[i] / c[i - 1] - 1 for i in range(len(c) - 30, len(c))]
+    mean = sum(rets) / len(rets)
+    out["vo"] = round((sum((x - mean) ** 2 for x in rets) / (len(rets) - 1)) ** 0.5 * per_year ** 0.5, 4)
+    return out
+
+
+# ---------------------------------------------------------------- calendar
+
+def build_calendar(out_dir, site_url, av_key, massive_key, symbols, today):
+    """Upcoming earnings dates (Alpha Vantage, one call) and dividends (Massive)."""
+    prev = (fetch_json(f"{site_url}/data/calendar.json", BOT_UA, quiet404=True) if site_url else None) or {}
+    wanted, until = set(symbols), (today + timedelta(days=CALENDAR_DAYS)).isoformat()
+    start = today.isoformat()
+    keep = lambda rows: [r for r in rows or [] if start <= r[0] <= until]
+    earnings = None
+    if av_key:
+        body = fetch(f"{ALPHAVANTAGE_URL}?function=EARNINGS_CALENDAR&horizon=3month&apikey={av_key}", BOT_UA, limiter=AV_LIMIT)
+        if body and body[:6].lower().startswith(b"symbol"):
+            earnings = []
+            for r in csv.DictReader(io.StringIO(body.decode("utf-8", "replace"))):
+                sym, d = r.get("symbol"), r.get("reportDate") or ""
+                if sym in wanted and start <= d <= until:
+                    est = r.get("estimate")
+                    earnings.append([d, sym, (r.get("timeOfTheDay") or "")[:12],
+                                     float(est) if est not in (None, "", "None") else None])
+        else:
+            note_error(ALPHAVANTAGE_URL, (body or b"no data")[:120].decode("utf-8", "replace"))
+    if earnings is None:
+        earnings = keep(prev.get("earnings"))
+    dividends = None
+    if massive_key:
+        found = {}
+        for host in MASSIVE_HOSTS:
+            url = (f"{host}/v3/reference/dividends?ex_dividend_date.gte={start}&ex_dividend_date.lte={until}"
+                   f"&order=asc&sort=ex_dividend_date&limit=1000&apiKey={massive_key}")
+            data = fetch_json(url, BOT_UA, limiter=MASSIVE_LIMIT)
+            if data and data.get("results") is not None:
+                break
+            data = None
+        pages = 0
+        while data and pages < DIVIDEND_PAGES:
+            pages += 1
+            for d in data.get("results") or []:
+                sym, ex = d.get("ticker"), d.get("ex_dividend_date") or ""
+                if sym in wanted and ex and d.get("cash_amount"):
+                    found[(sym, ex)] = [ex, sym, d.get("pay_date"), d.get("cash_amount"), d.get("frequency"),
+                                        d.get("currency") or "USD"]
+            nxt = data.get("next_url")
+            if not nxt:
+                break
+            data = fetch_json(nxt + ("&" if "?" in nxt else "?") + f"apiKey={massive_key}", BOT_UA, limiter=MASSIVE_LIMIT)
+        if pages:
+            dividends = sorted(found.values())
+    if dividends is None:
+        dividends = keep(prev.get("dividends"))
+    earnings.sort()
+    write_json(os.path.join(out_dir, "calendar.json"), {
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "earnings": earnings, "dividends": dividends})
+    print(f"Calendar: {len(earnings)} earnings dates, {len(dividends)} dividends")
+
+
 # ---------------------------------------------------------------- US tickers
 
 def build_ticker(item, kind, days, out_dir, extra=None):
@@ -639,7 +732,8 @@ def build_ticker(item, kind, days, out_dir, extra=None):
     return {"s": sym, "n": item["name"], "p": last, "c": doc["changePct"],
             "v": prices[-1][2] if prices else None,
             # Last 30 closes for the small sparkline in lists.
-            "k": [round(p[1], 2) for p in prices[-30:]]}
+            "k": [round(p[1], 2) for p in prices[-30:]],
+            "x": tech([p[1] for p in prices])}
 
 
 # ---------------------------------------------------------------- main
@@ -690,6 +784,8 @@ def main():
     crypto_rows = build_crypto(args.out, env("COINGECKO_API_KEY"), caps)
     build_crypto_market(args.out, env("COINGECKO_API_KEY"), caps)
     build_news(args.out, env("MASSIVE_API_KEY"), [r["s"] for r in stock_rows + etf_rows], today)
+    build_calendar(args.out, site_url, env("ALPHAVANTAGE_API_KEY"), env("MASSIVE_API_KEY"),
+                   [r["s"] for r in stock_rows + etf_rows], today)
 
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     lists = {"stocks": stock_rows, "etfs": etf_rows, "crypto": crypto_rows, "commodities": commodity_rows,

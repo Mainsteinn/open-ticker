@@ -1,0 +1,21 @@
+{
+  "name": "Open Ticker",
+  "short_name": "Open Ticker",
+  "description": "End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.",
+  "start_url": "./#/overview",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#0f2a47",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Screener", "url": "./#/screener" },
+    { "name": "Compare", "url": "./#/compare" },
+    { "name": "Price alerts", "url": "./#/alerts" },
+    { "name": "Calendar", "url": "./#/calendar" }
+  ]
+}

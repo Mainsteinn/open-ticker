@@ -6,6 +6,11 @@
   <title>Open Ticker · Market data</title>
   <meta name="description" content="End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.">
   <meta name="theme-color" content="#0f2a47">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Open Ticker">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2a47'/%3E%3Cpath d='M7 21l5.5-6 4.5 3.5L25 10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
   <script src="assets/i18n.js"></script>
@@ -23,6 +28,10 @@
           <ul id="suggest" role="listbox" hidden></ul>
         </div>
         <div class="prefs">
+          <button id="tools-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tools-panel" data-i18n-label="tl.title" aria-label="Tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </button>
+          <div id="tools-panel" class="panel tools-panel" hidden></div>
           <button id="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="panel" data-i18n-label="settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           </button>
@@ -76,6 +85,7 @@
   <script src="assets/legal.js"></script>
   <script src="assets/chart.js"></script>
   <script src="assets/market.js"></script>
+  <script src="assets/tools.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

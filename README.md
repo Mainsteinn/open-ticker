@@ -23,6 +23,12 @@
 - **Five tabs:** Overview, Stocks (Nasdaq), ETFs (all US-listed), Crypto (top 100 coins by market cap) and Commodities (spot metals, oil and gas plus commodity funds such as GLD, SLV and USO).
 - **Market overview tab:** index levels, a sector heatmap (Select Sector SPDR ETFs), a treemap of the most traded stocks, a crypto market map with Fear & Greed and Bitcoin dominance, commodity performance bars, market breadth and the largest moves, over one day, one week or one month.
 - **Chart studio** for every instrument: line, area or step chart, log scale, zoom and pan, SMA, EMA and Bollinger overlays, volume, RSI and MACD panes, comparison with up to four other symbols, horizontal and trend lines, PNG export, and named layouts saved in your browser.
+- **List filters:** quick filters, price, day and 30-day change, minimum volume or market cap, ETF issuer, trend and watchlist, with a 30-day change column.
+- **Screener** with ready-made technical screens (RSI below 30 or above 70, above or below the 50- and 200-day averages, golden and death cross, near the 52-week high or low, volatility), computed during the daily build.
+- **Compare** up to four instruments: normalised performance chart and key figures (returns, distance from the 52-week high, volatility, drawdown, RSI, moving averages, technical summary).
+- **Price alerts** with browser notifications, checked against the latest closes while the site or installed app is open; stored only in the browser.
+- **Earnings and dividend calendar** for the next 60 days (Alpha Vantage earnings calendar, Massive dividends), also shown on each stock's page.
+- **Installable app (PWA)** with an offline-capable service worker and app shortcuts.
 - **Press and hold** any instrument in a list to open a preview in place with a chart, returns, the 52-week range, the technical summary and the latest headlines.
 - **Legal notice** shown on the first visit, to be read to the end and accepted; it and the data sources are available from the footer.
 - **Market overview per tab:** Nasdaq 100, S&P 500 and Dow Jones levels on Stocks; total market cap, Bitcoin dominance and the Fear & Greed index on Crypto; spot gold, silver, oil and gas on Commodities.
