@@ -14,10 +14,10 @@ const suggest = document.getElementById("suggest");
 const WATCH_KEY = "openticker.watchlist";
 
 const CLASSES = {
-  stocks: { label: "Stocks", noun: "Nasdaq stocks", route: "s" },
-  etfs: { label: "ETFs", noun: "US-listed ETFs", route: "s" },
-  crypto: { label: "Crypto", noun: "largest coins", route: "c" },
-  commodities: { label: "Commodities", noun: "commodity prices and funds", route: "s" },
+  stocks: { get label() { return t("tab.stocks"); }, get noun() { return t("noun.stocks"); }, route: "s" },
+  etfs: { get label() { return t("tab.etfs"); }, get noun() { return t("noun.etfs"); }, route: "s" },
+  crypto: { get label() { return t("tab.crypto"); }, get noun() { return t("noun.crypto"); }, route: "c" },
+  commodities: { get label() { return t("tab.commodities"); }, get noun() { return t("noun.commodities"); }, route: "s" },
 };
 
 // ------------------------------------------------------------ formatting
@@ -26,21 +26,28 @@ function fmtPrice(v) {
   if (v == null) return "–";
   const a = Math.abs(v);
   const digits = a >= 1 ? 2 : a >= 0.01 ? 4 : 8;
-  return v.toLocaleString("en-US", { minimumFractionDigits: Math.min(digits, 2), maximumFractionDigits: digits });
+  return v.toLocaleString(LOC, { minimumFractionDigits: Math.min(digits, 2), maximumFractionDigits: digits });
 }
-const fmtPct = (v, signed = true) => v == null ? "–" : (signed && v > 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
+const fmtNum = (v, d) => v.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtInt = (v) => Number(v).toLocaleString(LOC);
+function fmtPct(v, signed = true) {
+  if (v == null) return "–";
+  const n = (signed && v > 0 ? "+" : v < 0 ? "-" : "") + fmtNum(Math.abs(v * 100), 2);
+  return LANG === "tr" ? (n[0] === "+" || n[0] === "-" ? n[0] + "%" + n.slice(1) : "%" + n) : LANG === "de" ? n + " %" : n + "%";
+}
 function fmtBig(v) {
   if (v == null) return "–";
   const a = Math.abs(v), s = v < 0 ? "-" : "";
-  if (a >= 1e12) return s + (a / 1e12).toFixed(2) + "T";
-  if (a >= 1e9) return s + (a / 1e9).toFixed(2) + "B";
-  if (a >= 1e6) return s + (a / 1e6).toFixed(2) + "M";
-  if (a >= 1e3) return s + (a / 1e3).toFixed(1) + "K";
-  return s + a.toFixed(0);
+  const U = { en: ["T", "B", "M", "K"], tr: [" Tn", " Mr", " Mn", " B"], de: [" Bio.", " Mrd.", " Mio.", " Tsd."] }[LANG];
+  if (a >= 1e12) return s + fmtNum(a / 1e12, 2) + U[0];
+  if (a >= 1e9) return s + fmtNum(a / 1e9, 2) + U[1];
+  if (a >= 1e6) return s + fmtNum(a / 1e6, 2) + U[2];
+  if (a >= 1e3) return s + fmtNum(a / 1e3, 1) + U[3];
+  return s + fmtNum(a, 0);
 }
 const cls = (v) => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtDate = (d) => d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "–";
+const fmtDate = (d) => d ? new Date(d + "T12:00:00Z").toLocaleDateString(LOC, { year: "numeric", month: "short", day: "numeric" }) : "–";
 const titleCase = (s) => /[a-z]/.test(String(s || "")) ? String(s) : String(s || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 // ------------------------------------------------------------ data
@@ -58,7 +65,7 @@ async function loadIndex() {
   if (!INDEX) {
     INDEX = await getJSON("data/index.json");
     const gen = new Date(INDEX.generated);
-    document.getElementById("updated").textContent = "Data updated " + gen.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+    document.getElementById("updated").textContent = t("updated", { d: gen.toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }) });
   }
   return INDEX;
 }
@@ -149,7 +156,7 @@ async function search(term) {
 function renderSuggest() {
   if (!sugItems.length) { suggest.hidden = true; return; }
   suggest.innerHTML = sugItems.map(({ c, r }, i) =>
-    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}">${logo(c, r)}<b>${esc(r.s)}</b><span>${esc(r.n)}</span><em>${CLASSES[c].label}</em></li>`).join("");
+    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}">${logo(c, r)}<b>${esc(r.s)}</b><span>${esc(c === "commodities" ? term(r.n) : r.n)}</span><em>${CLASSES[c].label}</em></li>`).join("");
   suggest.hidden = false;
 }
 
@@ -205,7 +212,7 @@ function tiles(c, rows) {
   return `<div class="tiles">${rows.map((r) => `
     <a class="tile" href="${hrefOf(c, r)}">
       <span class="tile-top"><span class="id">${logo(c, r)}<b>${esc(r.s)}</b></span>${chg(r.c)}</span>
-      <small>${esc(r.u || r.n)}</small>
+      <small>${esc(term(r.spot ? r.n : r.u || r.n))}</small>
       ${sparkline(r.k, 160, 44)}
       <span class="num tile-price">$${fmtPrice(r.p)}</span>
     </a>`).join("")}</div>`;
@@ -215,7 +222,7 @@ function rowsHtml(items, emptyText) {
   if (!items.length) return `<p class="empty">${emptyText}</p>`;
   return `<ul class="rows">${items.map(([c, r]) => `
     <li><a href="${hrefOf(c, r)}">
-      ${logo(c, r)}<span class="who"><b>${esc(r.s)}</b><small>${esc(r.u || r.n)}</small></span>
+      ${logo(c, r)}<span class="who"><b>${esc(r.s)}</b><small>${esc(term(r.spot ? r.n : r.u || r.n))}</small></span>
       ${sparkline(r.k, 64, 24)}
       <span class="px"><b class="num">$${fmtPrice(r.p)}</b>${chg(r.c)}</span>
     </a></li>`).join("")}</ul>`;
@@ -229,10 +236,10 @@ async function renderOverview(c) {
   const meta = CLASSES[c];
   setTab(c);
   document.title = `${meta.label} · Open Ticker`;
-  app.innerHTML = `<p class="muted">Loading…</p>`;
+  app.innerHTML = `<p class="muted">${t("loading")}</p>`;
   const [idx, rows] = await Promise.all([loadIndex().catch(() => null), loadList(c)]);
   if (!rows.length) {
-    app.innerHTML = `<section class="hero"><h1>${meta.label}</h1><p class="muted">This data has not been built yet. It is refreshed once a day; check back soon.</p></section>`;
+    app.innerHTML = `<section class="hero"><h1>${meta.label}</h1><p class="muted">${t("notBuilt")}</p></section>`;
     return;
   }
   const priced = rows.filter((r) => r.p != null && r.c != null);
@@ -249,34 +256,34 @@ async function renderOverview(c) {
   app.innerHTML = `
     <section class="hero">
       <div>
-        <p class="eyebrow">${meta.label}${asOf && c !== "crypto" ? ` · close of ${asOf}` : ""}</p>
-        <h1>${ups.toLocaleString("en-US")} up, ${downs.toLocaleString("en-US")} down</h1>
-        <p class="muted">Free daily prices, charts and returns for ${rows.length.toLocaleString("en-US")} ${meta.noun}.${c === "etfs" ? " Top ETFs include their holdings." : ""}</p>
+        <p class="eyebrow">${meta.label}${asOf && c !== "crypto" ? ` · ${t("closeOf", { d: asOf })}` : ""}</p>
+        <h1>${t("upDown", { u: fmtInt(ups), d: fmtInt(downs) })}</h1>
+        <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}${c === "etfs" ? t("heroEtf") : ""}</p>
       </div>
-      <div class="breadth" title="${share}% of ${meta.label.toLowerCase()} rose">
+      <div class="breadth" title="${t("breadthTitle", { p: share })}">
         <div class="bar"><span style="width:${share}%"></span></div>
-        <small><span class="up">${share}% advancing</span><span class="down">${100 - share}% declining</span></small>
+        <small><span class="up">${t("advancing", { p: share })}</span><span class="down">${t("declining", { p: 100 - share })}</span></small>
       </div>
     </section>
     <div class="cols">
       <div>
-        ${groups ? groups.map((g) => `<section class="block"><h2>${esc(g)}</h2>${tiles(c, rows.filter((r) => r.g === g))}</section>`).join("") : `
-        <section class="block"><h2>Top gainers</h2>${tiles(c, gainers)}</section>
-        <section class="block"><h2>Top losers</h2>${tiles(c, losers)}</section>
+        ${groups ? groups.map((g) => `<section class="block"><h2>${esc(term(g))}</h2>${tiles(c, rows.filter((r) => r.g === g))}</section>`).join("") : `
+        <section class="block"><h2>${t("gainers")}</h2>${tiles(c, gainers)}</section>
+        <section class="block"><h2>${t("losers")}</h2>${tiles(c, losers)}</section>
         <section class="block">
-          <div class="block-head"><h2>All ${meta.label}</h2><input id="filter" type="search" placeholder="Filter" aria-label="Filter list"></div>
+          <div class="block-head"><h2>${t("all", { x: meta.label })}</h2><input id="filter" type="search" placeholder="${t("filter")}" aria-label="${t("filter")}"></div>
           <div id="table"></div>
         </section>`}
       </div>
       <aside class="side">
-        <section class="card"><h2>Watchlist</h2>${rowsHtml(watch, `Open any ${meta.label === "Crypto" ? "coin" : "item"} and tap <b>+ Watch</b> to keep it here. Your list stays in this browser.`)}</section>
+        <section class="card"><h2>${t("watchlist")}</h2>${rowsHtml(watch, t("watchEmpty"))}</section>
       </aside>
     </div>`;
 
   if (groups) return;
   // Full list: sortable by column, filterable, shown a page at a time.
   let sortKey = c === "crypto" ? "m" : "dv", dir = -1, shown = PAGE, filter = "";
-  const cols = [["s", "Name"], ["p", "Price"], ["c", "Day"], [c === "crypto" ? "m" : "dv", c === "crypto" ? "Market cap" : "$ Volume"]];
+  const cols = [["s", t("col.name")], ["p", t("col.price")], ["c", t("col.day")], [c === "crypto" ? "m" : "dv", c === "crypto" ? t("col.mcap") : t("col.dvol")]];
   const table = document.getElementById("table");
   const draw = () => {
     const f = filter.toUpperCase();
@@ -289,14 +296,14 @@ async function renderOverview(c) {
       return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
     });
     table.innerHTML = `<div class="scroll"><table>
-      <thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}">${l}${k === sortKey ? (dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th aria-label="30 days"></th></tr></thead>
+      <thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}">${l}${k === sortKey ? (dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th aria-label="${t("col.30d")}"></th></tr></thead>
       <tbody>${list.slice(0, shown).map((r) => `<tr data-h="${hrefOf(c, r)}">
-        <td><span class="id">${logo(c, r)}<span><b>${esc(r.s)}</b><span class="sub">${esc(r.n)}</span></span></span></td>
+        <td><span class="id">${logo(c, r)}<span><b>${esc(r.s)}</b><span class="sub">${esc(c === "commodities" ? term(r.n) : r.n)}</span></span></span></td>
         <td class="num">$${fmtPrice(r.p)}</td>
         <td class="num">${chg(r.c)}</td>
         <td class="num">${fmtBig(c === "crypto" ? r.m : dv(r))}</td>
         <td class="spark-cell">${sparkline(r.k, 72, 24)}</td></tr>`).join("")}</tbody></table></div>
-      ${list.length > shown ? `<button class="more">Show more (${(list.length - shown).toLocaleString("en-US")} left)</button>` : ""}`;
+      ${list.length > shown ? `<button class="more">${t("more", { n: fmtInt(list.length - shown) })}</button>` : ""}`;
     table.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
       if (sortKey === th.dataset.k) dir = -dir; else { sortKey = th.dataset.k; dir = th.dataset.k === "s" ? 1 : -1; }
       draw();
@@ -322,7 +329,7 @@ function sliceRange(prices, r) {
 
 // Draws a clean line chart with a soft fill. onScrub(point | null, first) follows the pointer.
 function drawChart(el, pts, onScrub) {
-  if (pts.length < 2) { el.innerHTML = `<p class="empty">No price history available yet.</p>`; return; }
+  if (pts.length < 2) { el.innerHTML = `<p class="empty">${t("noHistory")}</p>`; return; }
   const W = el.clientWidth || 800, H = el.clientHeight || 320, pad = 14;
   const vals = pts.map((p) => p[1]);
   const min = Math.min(...vals), max = Math.max(...vals), span = max - min || max * 0.01 || 1;
@@ -332,7 +339,7 @@ function drawChart(el, pts, onScrub) {
   const base = y(vals[0]);
 
   el.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Price chart">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${t("chart")}">
       <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="var(--trend)" stop-opacity=".18"/><stop offset="1" stop-color="var(--trend)" stop-opacity="0"/>
       </linearGradient></defs>
@@ -384,31 +391,31 @@ function statsHtml(d) {
   const last = p.length ? p[p.length - 1] : null;
   const ret = (x) => `<span class="${cls(x)}">${fmtPct(x)}</span>`;
   const stats = [
-    ["1 week", ret(periodReturn(p, 7))],
-    ["1 month", ret(periodReturn(p, 31))],
-    ["3 months", ret(periodReturn(p, 92))],
-    ["Year to date", ret(periodReturn(p, "ytd"))],
-    ["1 year", ret(periodReturn(p, 366))],
-    ["52-week high", "$" + fmtPrice(d.high52)],
-    ["52-week low", "$" + fmtPrice(d.low52)],
-    ["From 52-week high", d.high52 && d.last ? ret((d.last - d.high52) / d.high52) : "–"],
+    [t("s.1w"), ret(periodReturn(p, 7))],
+    [t("s.1m"), ret(periodReturn(p, 31))],
+    [t("s.3m"), ret(periodReturn(p, 92))],
+    [t("s.ytd"), ret(periodReturn(p, "ytd"))],
+    [t("s.1y"), ret(periodReturn(p, 366))],
+    [t("s.hi52"), "$" + fmtPrice(d.high52)],
+    [t("s.lo52"), "$" + fmtPrice(d.low52)],
+    [t("s.fromHi"), d.high52 && d.last ? ret((d.last - d.high52) / d.high52) : "–"],
   ];
   if (d.type === "crypto") {
-    stats.push(["Market cap", "$" + fmtBig(d.marketCap)], ["Rank", d.rank ? `#${d.rank}` : "–"],
-      ["Circulating supply", fmtBig(d.supply)], ["Max supply", d.maxSupply ? fmtBig(d.maxSupply) : "None"],
-      ["All-time high", `$${fmtPrice(d.ath)}`], ["24h volume", last ? "$" + fmtBig(last[2]) : "–"]);
+    stats.push([t("s.mcap"), "$" + fmtBig(d.marketCap)], [t("s.rank"), d.rank ? `#${d.rank}` : "–"],
+      [t("s.supply"), fmtBig(d.supply)], [t("s.maxSupply"), d.maxSupply ? fmtBig(d.maxSupply) : t("s.none")],
+      [t("s.ath"), `$${fmtPrice(d.ath)}`], [t("s.vol24"), last ? "$" + fmtBig(last[2]) : "–"]);
   } else if (d.type !== "spot") {
-    stats.push(["Volume", fmtBig(last ? last[2] : null)], ["Avg. volume (20d)", fmtBig(avgVol)],
-      ["Dollar volume", last ? "$" + fmtBig(last[1] * last[2]) : "–"]);
+    stats.push([t("s.vol"), fmtBig(last ? last[2] : null)], [t("s.avgVol"), fmtBig(avgVol)],
+      [t("s.dvol"), last ? "$" + fmtBig(last[1] * last[2]) : "–"]);
   }
   const pr = d.profile;
   if (pr) {
-    stats.push(["Net assets", pr.netAssets ? "$" + fmtBig(pr.netAssets) : "–"],
-      ["Expense ratio", pr.expenseRatio != null ? fmtPct(pr.expenseRatio, false) : "–"],
-      ["Dividend yield", pr.dividendYield != null ? fmtPct(pr.dividendYield, false) : "–"],
-      ["Holdings", pr.holdingsCount ? pr.holdingsCount.toLocaleString("en-US") : "–"]);
+    stats.push([t("s.assets"), pr.netAssets ? "$" + fmtBig(pr.netAssets) : "–"],
+      [t("s.expense"), pr.expenseRatio != null ? fmtPct(pr.expenseRatio, false) : "–"],
+      [t("s.yield"), pr.dividendYield != null ? fmtPct(pr.dividendYield, false) : "–"],
+      [t("s.holdings"), pr.holdingsCount ? fmtInt(pr.holdingsCount) : "–"]);
   }
-  return `<h2>Statistics</h2>
+  return `<h2>${t("stats")}</h2>
     <dl class="stats">${stats.map(([k, x]) => `<div class="stat"><dt>${k}</dt><dd class="num">${x}</dd></div>`).join("")}</dl>`;
 }
 
@@ -434,32 +441,28 @@ function holdingsHtml(pr, lmap) {
   const topShare = pr.holdings.slice(0, 10).reduce((s, h) => s + (h[2] || 0), 0);
   return `
     <section class="block">
-      <div class="block-head"><h2>Top holdings</h2><small class="muted">Top 10 = ${fmtPct(topShare, false)} of the fund</small></div>
-      <table class="hold"><thead><tr><th>#</th><th>Holding</th><th>Weight</th></tr></thead><tbody>
+      <div class="block-head"><h2>${t("topHold")}</h2><small class="muted">${t("top10", { p: fmtPct(topShare, false) })}</small></div>
+      <table class="hold"><thead><tr><th>${t("h.num")}</th><th>${t("h.holding")}</th><th>${t("h.weight")}</th></tr></thead><tbody>
         ${top.map((h, i) => holdRow(h, i, maxW, lmap)).join("")}
       </tbody></table>
-      ${pr.holdings.length > 25 ? `<button class="more" id="allhold">Show all ${pr.holdings.length} listed holdings</button>` : ""}
+      ${pr.holdings.length > 25 ? `<button class="more" id="allhold">${t("showAll", { n: fmtInt(pr.holdings.length) })}</button>` : ""}
     </section>
-    ${sectors.length ? `<section class="block"><h2>Sectors</h2><div class="sectors">${sectors.map((s) => `
-      <div class="sector"><span>${esc(titleCase(s[0]))}</span><span class="wbar"><span style="width:${(s[1] / sectors[0][1]) * 100}%"></span></span><b class="num">${fmtPct(s[1], false)}</b></div>`).join("")}
+    ${sectors.length ? `<section class="block"><h2>${t("sectors")}</h2><div class="sectors">${sectors.map((s) => `
+      <div class="sector"><span>${esc(term(String(s[0]).toUpperCase()) !== String(s[0]).toUpperCase() ? term(String(s[0]).toUpperCase()) : titleCase(s[0]))}</span><span class="wbar"><span style="width:${(s[1] / sectors[0][1]) * 100}%"></span></span><b class="num">${fmtPct(s[1], false)}</b></div>`).join("")}
     </div></section>` : ""}
-    <p class="note">Holdings as reported to Alpha Vantage, updated ${fmtDate(pr.fetched)}.</p>`;
+    <p class="note">${t("holdNote", { d: fmtDate(pr.fetched) })}</p>`;
 }
 
-const SOURCES = {
-  Massive: "End-of-day prices from Massive.",
-  CoinGecko: 'Crypto prices from <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>.',
-  FRED: 'Spot prices from <a href="https://fred.stlouisfed.org" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis.',
-};
+const source = (k) => (k ? t("src." + k) : "");
 
 async function renderDetail(kind, id) {
   const path = { s: `t/${encodeURIComponent(id.toUpperCase())}`, c: `x/${encodeURIComponent(id)}`, m: `m/${encodeURIComponent(id)}` }[kind];
-  app.innerHTML = `<p class="muted">Loading…</p>`;
+  app.innerHTML = `<p class="muted">${t("loading")}</p>`;
   loadIndex().catch(() => null);
   let d;
   try { d = await getJSON(`data/${path}.json`); } catch {
     setTab(null);
-    app.innerHTML = `<section class="hero"><div><h1>${esc(id)} not found</h1><p class="muted">Try the search box above.</p></div></section>`;
+    app.innerHTML = `<section class="hero"><div><h1>${esc(t("notFound", { x: id }))}</h1><p class="muted">${t("tryOther")}</p></div></section>`;
     return;
   }
   const commodityFund = d.type === "etf" && (await loadList("commodities")).some((r) => r.s === d.symbol && !r.spot);
@@ -470,10 +473,10 @@ async function renderDetail(kind, id) {
   const lmap = new Map(d.profile ? (await loadList("stocks")).map((r) => [r.s, r]) : []);
   const key = kind === "s" ? `s:${d.symbol}` : `${kind}:${id}`;
   const watching = getWatch().includes(key);
-  const unit = d.unit ? ` <small class="muted">${esc(d.unit)}</small>` : "";
+  const unit = d.unit ? ` <small class="muted">${esc(term(d.unit))}</small>` : "";
   document.title = `${d.symbol} $${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
   let range = 366;
-  const typeLabel = { stock: "Stock", etf: commodityFund ? "Commodity fund" : "ETF", crypto: "Crypto", spot: "Spot commodity" }[d.type] || "";
+  const typeLabel = d.type === "etf" && commodityFund ? t("type.fund") : d.type ? t("type." + d.type) : "";
 
   app.innerHTML = `
     <div class="cols">
@@ -482,34 +485,34 @@ async function renderDetail(kind, id) {
           <div class="quote-top">
             <div class="title-id">${mark}<div>
               <p class="eyebrow">${esc(d.symbol)} · ${esc(typeLabel)}${d.exchange && d.type !== "crypto" && d.type !== "spot" ? ` · ${esc(d.exchange)}` : ""}</p>
-              <h1>${esc(d.type === "etf" ? titleCase(d.name).replace(/\bEtf\b/g, "ETF") : d.name)}</h1>
+              <h1>${esc(d.type === "etf" ? titleCase(d.name).replace(/\bEtf\b/g, "ETF") : d.type === "spot" ? term(d.name) : d.name)}</h1>
             </div></div>
-            <button class="watch" aria-pressed="${watching}">${watching ? "✓ Watching" : "+ Watch"}</button>
+            <button class="watch" aria-pressed="${watching}">${watching ? t("watching") : t("watch")}</button>
           </div>
           <div class="big num" id="big">$${fmtPrice(d.last)}${unit}</div>
           <div class="delta num" id="delta"></div>
           <div class="chart" id="chart"></div>
           <div class="ranges" role="group" aria-label="Chart range">
-            ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${k}</button>`).join("")}
+            ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${t("r." + k)}</button>`).join("")}
           </div>
         </section>
         <section class="block" id="stats">${statsHtml(d)}</section>
         ${holdingsHtml(d.profile, lmap)}
-        ${d.type === "etf" && !d.profile ? `<p class="note">Holdings for this ETF are not available yet. The most traded ETFs are refreshed in turn every day.</p>` : ""}
-        <p class="note">${d.prices.length ? `${SOURCES[d.priceSource] || ""} Last data point ${fmtDate(d.asOf)}.` : "No price data for this item yet."}</p>
+        ${d.type === "etf" && !d.profile ? `<p class="note">${t("noHold")}</p>` : ""}
+        <p class="note">${d.prices.length ? `${source(d.priceSource)} ${t("lastPoint", { d: fmtDate(d.asOf) })}` : t("noPrices")}</p>
       </div>
       <aside class="side">
         <section class="card summary">
-          <div class="row"><span class="muted">Last price</span><b class="num">$${fmtPrice(d.last)}</b></div>
-          <div class="row"><span class="muted">${d.type === "crypto" ? "24h change" : "Day change"}</span>${chg(d.changePct)}</div>
-          <div class="row"><span class="muted">52-week range</span><b class="num">$${fmtPrice(d.low52)} – $${fmtPrice(d.high52)}</b></div>
+          <div class="row"><span class="muted">${t("lastPrice")}</span><b class="num">$${fmtPrice(d.last)}</b></div>
+          <div class="row"><span class="muted">${d.type === "crypto" ? t("change24") : t("dayChange")}</span>${chg(d.changePct)}</div>
+          <div class="row"><span class="muted">${t("range52")}</span><b class="num">$${fmtPrice(d.low52)} – $${fmtPrice(d.high52)}</b></div>
           ${d.high52 && d.low52 && d.last ? `<div class="range52"><span style="left:${Math.min(100, Math.max(0, ((d.last - d.low52) / (d.high52 - d.low52 || 1)) * 100))}%"></span></div>` : ""}
         </section>
       </aside>
     </div>`;
 
   const chartEl = document.getElementById("chart"), big = document.getElementById("big"), delta = document.getElementById("delta");
-  const label = () => ({ 7: "Past week", 31: "Past month", 92: "Past 3 months", ytd: "Year to date", 366: "Past year", 731: "Past 2 years" })[range];
+  const label = () => t("past." + range);
   const showDelta = (p, first, text) => {
     const ch = p[1] - first[1], pct = first[1] ? ch / first[1] : null;
     delta.className = `delta num ${cls(ch)}`;
@@ -534,7 +537,7 @@ async function renderDetail(kind, id) {
   btn.addEventListener("click", () => {
     const on = toggleWatch(key);
     btn.setAttribute("aria-pressed", on);
-    btn.textContent = on ? "✓ Watching" : "+ Watch";
+    btn.textContent = on ? t("watching") : t("watch");
   });
   app.querySelectorAll(".hold tr[data-h]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.h; }));
   document.getElementById("allhold")?.addEventListener("click", (e) => {
@@ -543,8 +546,8 @@ async function renderDetail(kind, id) {
     e.target.remove();
     app.querySelectorAll(".hold tr[data-h]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.h; }));
   });
-  let t;
-  window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 120); };
+  let rt;
+  window.onresize = () => { clearTimeout(rt); rt = setTimeout(draw, 120); };
 }
 
 // ------------------------------------------------------------ router
@@ -565,5 +568,41 @@ function route() {
   }
   window.scrollTo(0, 0);
 }
+// ------------------------------------------------------------ settings
+
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); el.setAttribute("aria-label", t(el.dataset.i18nPh)); });
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); el.title = t(el.dataset.i18nLabel); });
+  document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(PREFS[seg.dataset.pref] === b.dataset.v))));
+  if (INDEX) {
+    const gen = new Date(INDEX.generated);
+    document.getElementById("updated").textContent = t("updated", { d: gen.toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }) });
+  }
+}
+
+const gear = document.getElementById("gear"), panel = document.getElementById("panel");
+const openPanel = (open) => { panel.hidden = !open; gear.setAttribute("aria-expanded", String(open)); };
+gear.addEventListener("click", (e) => { e.stopPropagation(); openPanel(panel.hidden); });
+document.addEventListener("click", (e) => { if (!panel.hidden && !panel.contains(e.target)) openPanel(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { openPanel(false); gear.focus(); } });
+panel.addEventListener("click", (e) => {
+  const b = e.target.closest(".seg button");
+  if (!b) return;
+  const key = b.parentElement.dataset.pref, v = b.dataset.v;
+  if (PREFS[key] === v) return;
+  PREFS[key] = v;
+  savePrefs(PREFS);
+  if (key === "theme") applyTheme();
+  if (key === "lang") { LANG = v; LOC = LOCALES[v]; }
+  applyStatic();
+  if (key === "lang") { const y = window.scrollY; route(); window.scrollTo(0, y); }
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme);
+
+applyStatic();
 window.addEventListener("hashchange", route);
 route();

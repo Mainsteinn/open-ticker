@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f2a47">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2a47'/%3E%3Cpath d='M7 21l5.5-6 4.5 3.5L25 10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/i18n.js"></script>
 </head>
 <body>
   <header class="top">
@@ -18,17 +19,41 @@
           <span>Open Ticker</span>
         </a>
         <div class="search">
-          <input id="q" type="search" placeholder="Search stocks, ETFs, crypto, commodities" autocomplete="off" spellcheck="false" aria-label="Search">
+          <input id="q" type="search" data-i18n-ph="search" placeholder="Search stocks, ETFs, crypto, commodities" autocomplete="off" spellcheck="false" aria-label="Search">
           <ul id="suggest" role="listbox" hidden></ul>
+        </div>
+        <div class="prefs">
+          <button id="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="panel" data-i18n-label="settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </button>
+          <div id="panel" class="panel" hidden>
+            <h3 data-i18n="settings">Settings</h3>
+            <div class="opt">
+              <span data-i18n="theme">Theme</span>
+              <div class="seg" data-pref="theme">
+                <button type="button" data-v="system" data-i18n="th.system">System</button>
+                <button type="button" data-v="light" data-i18n="th.light">Light</button>
+                <button type="button" data-v="dark" data-i18n="th.dark">Dark</button>
+              </div>
+            </div>
+            <div class="opt">
+              <span data-i18n="language">Language</span>
+              <div class="seg" data-pref="lang">
+                <button type="button" data-v="en">English</button>
+                <button type="button" data-v="tr">Türkçe</button>
+                <button type="button" data-v="de">Deutsch</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
     <nav class="tabs" aria-label="Asset classes">
       <div class="wrap">
-        <a href="#/stocks" data-c="stocks">Stocks</a>
-        <a href="#/etfs" data-c="etfs">ETFs</a>
-        <a href="#/crypto" data-c="crypto">Crypto</a>
-        <a href="#/commodities" data-c="commodities">Commodities</a>
+        <a href="#/stocks" data-c="stocks" data-i18n="tab.stocks">Stocks</a>
+        <a href="#/etfs" data-c="etfs" data-i18n="tab.etfs">ETFs</a>
+        <a href="#/crypto" data-c="crypto" data-i18n="tab.crypto">Crypto</a>
+        <a href="#/commodities" data-c="commodities" data-i18n="tab.commodities">Commodities</a>
       </div>
     </nav>
   </header>
@@ -36,8 +61,8 @@
   <main id="app" aria-live="polite"></main>
 
   <footer class="foot">
-    <p>Stock and ETF prices from Massive · Crypto from <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a> · Spot commodities from <a href="https://fred.stlouisfed.org" rel="noopener">FRED</a> · ETF holdings from Alpha Vantage · Logos from <a href="https://www.npmjs.com/package/us-stock-logos" rel="noopener">us-stock-logos</a>; trademarks belong to their owners</p>
-    <p>Daily data, may be delayed. Not investment advice. <span id="updated"></span> · Built by Mainstein</p>
+    <p data-i18n-html="foot.sources"></p>
+    <p><span data-i18n="foot.note">Daily data, may be delayed. Not investment advice.</span> <span id="updated"></span> · Built by Mainstein</p>
   </footer>
 
   <script src="assets/app.js"></script>
