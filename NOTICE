@@ -1,0 +1,20 @@
+Open Ticker
+Copyright (c) 2026 Mainstein
+https://github.com/Mainsteinn/open-ticker
+
+This product is licensed under the MIT License (see LICENSE). Under that
+license, this copyright notice and the license text must stay in all copies
+and substantial portions of the software, including modified versions.
+
+Name and logo
+The name "Open Ticker" and the broken-ring logo (site/icons/, site/og.jpg)
+identify the original project by Mainstein. The MIT License covers the code,
+not the name or the logo. Forks and derived sites are welcome, but must use
+their own name and logo and must not present themselves as the original
+project or as endorsed by it. A line such as "Based on Open Ticker by
+Mainstein" with a link to the repository is appreciated.
+
+Third-party data
+Market data shown by the site comes from third-party providers under their
+own terms. This license grants no rights to that data. Anyone running a copy
+must use their own API keys and follow each provider's terms.

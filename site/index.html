@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!-- Open Ticker · Copyright (c) 2026 Mainstein · MIT License · https://github.com/Mainsteinn/open-ticker -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Open Ticker · Market data</title>
+  <meta name="description" content="End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.">
+  <meta name="author" content="Mainstein">
+  <meta name="theme-color" content="#0f2a47">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Open Ticker">
+  <meta property="og:title" content="Open Ticker · Market data">
+  <meta property="og:description" content="End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.">
+  <meta property="og:url" content="https://open-ticker.pages.dev/">
+  <meta property="og:image" content="https://open-ticker.pages.dev/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Open Ticker logo and tagline">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Open Ticker · Market data">
+  <meta name="twitter:description" content="End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.">
+  <meta name="twitter:image" content="https://open-ticker.pages.dev/og.jpg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Open Ticker">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="stylesheet" href="assets/style.css?v=__V__">
+  <script src="assets/i18n.js?v=__V__"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <div class="wrap top-row">
+        <a class="brand" href="#/overview">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path class="ring" d="M16 7.5a8.5 8.5 0 1 0 8.5 8.5"/><path class="step" d="M17.5 14.5l3-3h2.5l3-3.5"/></svg>
+          <span>Open Ticker</span>
+        </a>
+        <div class="search">
+          <input id="q" type="search" data-i18n-ph="search" placeholder="Search stocks, ETFs, crypto, commodities" autocomplete="off" spellcheck="false" aria-label="Search">
+          <ul id="suggest" role="listbox" hidden></ul>
+        </div>
+        <div class="prefs">
+          <button id="tools-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tools-panel" data-i18n-label="tl.title" aria-label="Tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </button>
+          <div id="tools-panel" class="panel tools-panel" hidden></div>
+          <button id="keys-btn" type="button" aria-haspopup="dialog" data-i18n-label="keys.title" aria-label="API keys">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3m-4 4 3 3m-6-0 2 2"/></svg>
+          </button>
+          <button id="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="panel" data-i18n-label="settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </button>
+          <div id="panel" class="panel" hidden>
+            <h3 data-i18n="settings">Settings</h3>
+            <div class="opt">
+              <span data-i18n="theme">Theme</span>
+              <div class="seg" data-pref="theme">
+                <button type="button" data-v="system" data-i18n="th.system">System</button>
+                <button type="button" data-v="light" data-i18n="th.light">Light</button>
+                <button type="button" data-v="dark" data-i18n="th.dark">Dark</button>
+              </div>
+            </div>
+            <div class="opt">
+              <span data-i18n="language">Language</span>
+              <div class="seg" data-pref="lang">
+                <button type="button" data-v="en">English</button>
+                <button type="button" data-v="tr">Türkçe</button>
+                <button type="button" data-v="de">Deutsch</button>
+              </div>
+            </div>
+            <div class="opt">
+              <span data-i18n="palette">Color blind mode</span>
+              <div class="seg" data-pref="palette">
+                <button type="button" data-v="cb" data-i18n="on">On</button>
+                <button type="button" data-v="std" data-i18n="off">Off</button>
+              </div>
+            </div>
+            <div class="opt" id="opt-haptics" hidden>
+              <span data-i18n="haptics">Vibration</span>
+              <div class="seg" data-pref="haptics">
+                <button type="button" data-v="on" data-i18n="on">On</button>
+                <button type="button" data-v="off" data-i18n="off">Off</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <div class="wrap">
+        <a href="#/overview" data-c="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span data-i18n="tab.overview">Overview</span></a>
+        <a href="#/stocks" data-c="stocks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span data-i18n="tab.stocks">Stocks</span></a>
+        <a href="#/etfs" data-c="etfs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg><span data-i18n="tab.etfs">ETFs</span></a>
+        <a href="#/crypto" data-c="crypto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4zM9.5 8h3.8a2 2 0 0 1 0 4H9.5zm0 4h4.3a2 2 0 0 1 0 4H9.5zM9.5 8v8"/></svg><span data-i18n="tab.crypto">Crypto</span></a>
+        <a href="#/commodities" data-c="commodities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg><span data-i18n="tab.commodities">Commodities</span></a>
+        <a href="#/macro" data-c="macro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18M12 3l9 5H3z"/></svg><span data-i18n="tab.macro">Macro</span></a>
+        <span class="tabs-me" role="group" aria-label="Personal" data-i18n-aria="tab.mine">
+          <a href="#/portfolio" data-c="portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M4 13h16"/></svg><span data-i18n="tab.portfolio">Portfolio</span></a>
+          <a href="#/watchlist" data-c="watchlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg><span data-i18n="tab.watchlist">Lists</span></a>
+        </span>
+      </div>
+    </nav>
+  </header>
+  <div class="tape" id="tape" hidden><div class="tape-track" id="tape-track"></div></div>
+
+  <main id="app" aria-live="polite"></main>
+
+  <footer class="foot">
+    <div class="wrap foot-bar">
+      <span>© 2026 Open Ticker · <span data-i18n="foot.built"></span> · <a href="https://github.com/Mainsteinn/open-ticker" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/Mainsteinn/open-ticker/releases" rel="noopener" target="_blank">v1.0</a></span>
+      <span class="foot-btns">
+        <button type="button" id="btn-sources" data-i18n="foot.sourcesTitle">Data sources</button>
+        <button type="button" id="btn-legal" data-i18n="foot.legalTitle">Legal notice</button>
+        <button type="button" id="btn-contact" data-i18n="foot.contact">Contact</button>
+      </span>
+      <span id="updated"></span>
+    </div>
+  </footer>
+  <div id="modal" class="modal" hidden></div>
+
+  <script src="assets/market.js?v=__V__"></script>
+  <script src="assets/keys.js?v=__V__"></script>
+  <script src="assets/app.js?v=__V__"></script>
+</body>
+</html>

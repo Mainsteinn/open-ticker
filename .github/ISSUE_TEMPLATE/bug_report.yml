@@ -1,0 +1,26 @@
+name: Bug report
+description: Something on the site does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address of the page, for example https://open-ticker.pages.dev/#/s/AAPL
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: For example iPhone 15, Safari; or Windows, Chrome
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Drag images here if they help.

@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest an idea for the site
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like to see, and how would it help you?
+    validations:
+      required: true

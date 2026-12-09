@@ -1,0 +1,115 @@
+name: Update data and deploy
+
+on:
+  schedule:
+    # 02:30 UTC, Tuesday to Saturday. The free Massive plan publishes a trading
+    # day's closes at 8:15 PM New York time, which is 01:15 UTC in winter.
+    - cron: "30 2 * * 2-6"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only build the first N stocks (0 = all). Use a small number to test."
+        default: "0"
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # A push that does not touch the data builder reuses the last built data, so code
+      # changes go live in a few minutes. The cache key carries the builder's hash.
+      - name: Restore built data
+        id: data
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            site/data
+            site/logos
+            site/sitemap.xml
+            site/robots.txt
+          key: site-data-${{ hashFiles('scripts/build_data.py') }}-${{ github.run_id }}
+          restore-keys: site-data-${{ hashFiles('scripts/build_data.py') }}-
+
+      - name: Fetch stock logos
+        if: steps.data.outputs.cache-matched-key == ''
+        # Community logo set (MIT tooling), pinned to a version.
+        run: |
+          mkdir -p "$RUNNER_TEMP/logos"
+          cd "$RUNNER_TEMP/logos"
+          npm pack us-stock-logos@1.0.1 --silent
+          tar xzf us-stock-logos-1.0.1.tgz package/dist/webp
+
+      - name: Build market data
+        if: steps.data.outputs.cache-matched-key == ''
+        env:
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          LIMIT: ${{ github.event.inputs.limit || '0' }}
+          # Copies set SITE_URL as a repository variable. Only the original repository carries
+          # data over from the original site, so a copy starts from its own empty history.
+          SITE_URL: ${{ vars.SITE_URL || (github.repository == 'Mainsteinn/open-ticker' && 'https://open-ticker.pages.dev' || '') }}
+        run: |
+          case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a number"; exit 1;; esac
+          python scripts/build_data.py --out site/data --logos "$RUNNER_TEMP/logos/package/dist/webp" --limit "$LIMIT" --site "$SITE_URL"
+
+      - name: Save built data
+        if: steps.data.outputs.cache-matched-key == '' && (github.event.inputs.limit || '0') == '0'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            site/data
+            site/logos
+            site/sitemap.xml
+            site/robots.txt
+          key: site-data-${{ hashFiles('scripts/build_data.py') }}-${{ github.run_id }}
+
+      - name: Check that no API key ended up in the site
+        env:
+          K1: ${{ secrets.MASSIVE_API_KEY }}
+          K2: ${{ secrets.COINGECKO_API_KEY }}
+          K3: ${{ secrets.FRED_API_KEY }}
+          K4: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          K5: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          for v in "$K1" "$K2" "$K3" "$K4" "$K5"; do
+            if [ -n "$v" ] && grep -rqF -- "$v" site; then echo "An API key was found in site/, deployment stopped"; exit 1; fi
+          done
+
+      - name: Stamp asset versions and the site address
+        env:
+          SITE_URL: ${{ vars.SITE_URL || (github.repository == 'Mainsteinn/open-ticker' && 'https://open-ticker.pages.dev' || '') }}
+        run: |
+          v="${GITHUB_SHA:0:10}"
+          sed -i "s/__V__/$v/g" site/index.html site/sw.js
+          # Share previews point at this copy's own address (relative when none is set).
+          case "$SITE_URL" in '') ;; https://*) case "$SITE_URL" in *[!A-Za-z0-9.:/-]*) echo "SITE_URL has unexpected characters"; exit 1;; esac;; *) echo "SITE_URL must start with https://"; exit 1;; esac
+          sed -i "s#https://open-ticker.pages.dev#${SITE_URL%/}#g" site/index.html
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.PAGES_PROJECT || 'open-ticker' }}
+        run: |
+          case "$PROJECT" in ''|*[!a-z0-9-]*) echo "PAGES_PROJECT may hold only a-z, 0-9 and -"; exit 1;; esac
+          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main || true
+          npx --yes wrangler@4 pages deploy site --project-name "$PROJECT" --branch main --commit-dirty=true
