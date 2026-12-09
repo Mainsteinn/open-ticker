@@ -14,7 +14,7 @@
   <header class="top">
     <div class="bar">
       <div class="wrap top-row">
-        <a class="brand" href="#/stocks">
+        <a class="brand" href="#/overview">
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path d="M7 21l5.5-6 4.5 3.5L25 10"/></svg>
           <span>Open Ticker</span>
         </a>
@@ -50,6 +50,7 @@
     </div>
     <nav class="tabs" aria-label="Asset classes">
       <div class="wrap">
+        <a href="#/overview" data-c="overview" data-i18n="tab.overview">Overview</a>
         <a href="#/stocks" data-c="stocks" data-i18n="tab.stocks">Stocks</a>
         <a href="#/etfs" data-c="etfs" data-i18n="tab.etfs">ETFs</a>
         <a href="#/crypto" data-c="crypto" data-i18n="tab.crypto">Crypto</a>
@@ -61,30 +62,20 @@
   <main id="app" aria-live="polite"></main>
 
   <footer class="foot">
-    <div class="wrap foot-grid">
-      <section class="foot-about">
-        <a class="brand foot-brand" href="#/stocks">
-          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path d="M7 21l5.5-6 4.5 3.5L25 10"/></svg>
-          <span>Open Ticker</span>
-        </a>
-        <p data-i18n="foot.about"></p>
-        <p class="foot-disc" data-i18n="foot.disclaimer"></p>
-      </section>
-      <section>
-        <h3 data-i18n="foot.sourcesTitle"></h3>
-        <dl class="foot-src" id="sources"></dl>
-      </section>
-      <section>
-        <h3 data-i18n="foot.legalTitle"></h3>
-        <p data-i18n="foot.trademarks"></p>
-      </section>
-    </div>
     <div class="wrap foot-bar">
       <span>© 2026 Open Ticker · <span data-i18n="foot.built"></span></span>
+      <span class="foot-btns">
+        <button type="button" id="btn-sources" data-i18n="foot.sourcesTitle">Data sources</button>
+        <button type="button" id="btn-legal" data-i18n="foot.legalTitle">Legal notice</button>
+      </span>
       <span id="updated"></span>
     </div>
   </footer>
+  <div id="modal" class="modal" hidden></div>
 
+  <script src="assets/legal.js"></script>
+  <script src="assets/chart.js"></script>
+  <script src="assets/market.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

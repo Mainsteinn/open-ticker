@@ -204,7 +204,7 @@ const STR = {
     "foot.about": "Open Ticker; ABD hisse senetleri, borsa yatırım fonları, kripto paralar ve emtialar için gün sonu piyasa verileri sunar.",
     "foot.disclaimer": "Tüm bilgiler yalnızca bilgilendirme amaçlıdır ve yatırım tavsiyesi niteliği taşımaz. Veriler gecikmeli veya eksik olabilir.",
     "foot.sourcesTitle": "Veri kaynakları",
-    "foot.legalTitle": "Yasal uyarı",
+    "foot.legalTitle": "Yasal bilgilendirme",
     "foot.trademarks": "Şirket adları, logolar ve endeks adları ilgili sahiplerinin ticari markalarıdır; kullanımları herhangi bir bağlantı veya onay anlamına gelmez. Endeks verileri © S&P Dow Jones Indices LLC ve Nasdaq, Inc.; FRED aracılığıyla alınmıştır.",
     "foot.built": "Geliştiren: Mainstein",
     "fs.prices": "Hisse ve ETF fiyatları, haberler",
@@ -320,6 +320,62 @@ const STR = {
     "fs.logos": "Unternehmenslogos",
   },
 };
+
+// Overview tab, chart studio, press-and-hold preview.
+Object.assign(STR.en, {
+  "tab.overview": "Overview", "r.1D": "1D", "r.6M": "6M", "r.MAX": "Max",
+  "ov.title": "Market overview", "ov.text": "A summary of US equities, ETFs, cryptocurrencies and commodities based on the latest closing prices.",
+  "ov.period": "Period", "ov.sectors": "US sectors", "ov.sectorsNote": "Select Sector SPDR ETFs",
+  "ov.map": "Most traded stocks", "ov.mapNote": "Box size by dollar volume", "ov.crypto": "Cryptocurrencies by market cap",
+  "ov.comm": "Commodities", "ov.breadth": "Market breadth", "ov.adv": "{u} up · {d} down", "ov.movers": "Largest moves among liquid stocks", "ov.all": "View all",
+  "sec.XLK": "Technology", "sec.XLF": "Financials", "sec.XLV": "Health care", "sec.XLY": "Consumer discretionary", "sec.XLC": "Communication",
+  "sec.XLI": "Industrials", "sec.XLP": "Consumer staples", "sec.XLE": "Energy", "sec.XLU": "Utilities", "sec.XLRE": "Real estate", "sec.XLB": "Materials",
+  "lp.open": "Open page", "lp.close": "Close", "lp.hint": "Press and hold any instrument to preview it in place.",
+  "cs.title": "Chart studio", "cs.open": "Chart studio", "cs.name": "Chart name", "cs.save": "Save", "cs.saveNew": "Save as new", "cs.png": "Export PNG",
+  "cs.savedOk": "Saved", "cs.storeFail": "The chart could not be saved in this browser.",
+  "cs.type": "Chart type", "cs.line": "Line", "cs.area": "Area", "cs.step": "Step", "cs.log": "Log scale",
+  "cs.tools": "Drawing tools", "cs.cursor": "Pan", "cs.hline": "Horizontal line", "cs.trend": "Trend line", "cs.erase": "Erase", "cs.clear": "Clear drawings",
+  "cs.indicators": "Indicators", "cs.indicator": "Indicator", "cs.period": "Period", "cs.add": "Add", "cs.bb": "Bollinger",
+  "cs.panes": "Lower panes", "cs.compare": "Compare", "cs.compareWith": "Add a symbol to compare", "cs.remove": "Remove", "cs.none": "No indicators",
+  "cs.saved": "Saved charts", "cs.noSaved": "No saved charts yet. Saved charts are stored only in this browser.",
+  "cs.help": "Drag to pan, use the mouse wheel to zoom and double-click to reset. Trend lines need two clicks. While symbols are compared, prices are shown as percentage change and drawings are hidden.",
+});
+Object.assign(STR.tr, {
+  "tab.overview": "Genel bakış", "r.1D": "1G", "r.6M": "6A", "r.MAX": "Tümü",
+  "ov.title": "Piyasa özeti", "ov.text": "ABD hisse senetleri, ETF'ler, kripto paralar ve emtialar için son kapanış fiyatlarına dayalı özet.",
+  "ov.period": "Dönem", "ov.sectors": "ABD sektörleri", "ov.sectorsNote": "Select Sector SPDR ETF'leri",
+  "ov.map": "En çok işlem gören hisseler", "ov.mapNote": "Kutu boyutu işlem hacmine göredir", "ov.crypto": "Piyasa değerine göre kripto paralar",
+  "ov.comm": "Emtialar", "ov.breadth": "Piyasa genişliği", "ov.adv": "{u} yükselen · {d} düşen", "ov.movers": "Likit hisselerde en büyük hareketler", "ov.all": "Tümünü görüntüle",
+  "sec.XLK": "Teknoloji", "sec.XLF": "Finans", "sec.XLV": "Sağlık", "sec.XLY": "İsteğe bağlı tüketim", "sec.XLC": "İletişim",
+  "sec.XLI": "Sanayi", "sec.XLP": "Temel tüketim", "sec.XLE": "Enerji", "sec.XLU": "Kamu hizmetleri", "sec.XLRE": "Gayrimenkul", "sec.XLB": "Hammadde",
+  "lp.open": "Sayfayı aç", "lp.close": "Kapat", "lp.hint": "Önizleme için herhangi bir enstrümanın üzerine basılı tutunuz.",
+  "cs.title": "Grafik stüdyosu", "cs.open": "Grafik stüdyosu", "cs.name": "Grafik adı", "cs.save": "Kaydet", "cs.saveNew": "Yeni olarak kaydet", "cs.png": "PNG olarak indir",
+  "cs.savedOk": "Kaydedildi", "cs.storeFail": "Grafik bu tarayıcıya kaydedilemedi.",
+  "cs.type": "Grafik türü", "cs.line": "Çizgi", "cs.area": "Alan", "cs.step": "Basamak", "cs.log": "Logaritmik ölçek",
+  "cs.tools": "Çizim araçları", "cs.cursor": "Kaydır", "cs.hline": "Yatay çizgi", "cs.trend": "Trend çizgisi", "cs.erase": "Sil", "cs.clear": "Çizimleri temizle",
+  "cs.indicators": "Göstergeler", "cs.indicator": "Gösterge", "cs.period": "Periyot", "cs.add": "Ekle", "cs.bb": "Bollinger",
+  "cs.panes": "Alt paneller", "cs.compare": "Karşılaştır", "cs.compareWith": "Karşılaştırmak için sembol ekleyin", "cs.remove": "Kaldır", "cs.none": "Gösterge yok",
+  "cs.saved": "Kayıtlı grafikler", "cs.noSaved": "Henüz kayıtlı grafik bulunmamaktadır. Grafikler yalnızca bu tarayıcıda saklanır.",
+  "cs.help": "Kaydırmak için sürükleyiniz, yakınlaştırmak için fare tekerleğini kullanınız, sıfırlamak için çift tıklayınız. Trend çizgisi iki tıklama ile çizilir. Karşılaştırma açıkken fiyatlar yüzde değişim olarak gösterilir ve çizimler gizlenir.",
+});
+Object.assign(STR.de, {
+  "tab.overview": "Überblick", "r.1D": "1T", "r.6M": "6M", "r.MAX": "Max.",
+  "ov.title": "Marktüberblick", "ov.text": "Eine Zusammenfassung zu US-Aktien, ETFs, Kryptowährungen und Rohstoffen auf Basis der letzten Schlusskurse.",
+  "ov.period": "Zeitraum", "ov.sectors": "US-Sektoren", "ov.sectorsNote": "Select Sector SPDR ETFs",
+  "ov.map": "Meistgehandelte Aktien", "ov.mapNote": "Feldgröße nach Handelsvolumen", "ov.crypto": "Kryptowährungen nach Marktkapitalisierung",
+  "ov.comm": "Rohstoffe", "ov.breadth": "Marktbreite", "ov.adv": "{u} gestiegen · {d} gefallen", "ov.movers": "Größte Bewegungen liquider Aktien", "ov.all": "Alle anzeigen",
+  "sec.XLK": "Technologie", "sec.XLF": "Finanzen", "sec.XLV": "Gesundheit", "sec.XLY": "Zyklischer Konsum", "sec.XLC": "Kommunikation",
+  "sec.XLI": "Industrie", "sec.XLP": "Basiskonsum", "sec.XLE": "Energie", "sec.XLU": "Versorger", "sec.XLRE": "Immobilien", "sec.XLB": "Grundstoffe",
+  "lp.open": "Seite öffnen", "lp.close": "Schließen", "lp.hint": "Halten Sie einen Wert gedrückt, um eine Vorschau anzuzeigen.",
+  "cs.title": "Chart-Studio", "cs.open": "Chart-Studio", "cs.name": "Name des Charts", "cs.save": "Speichern", "cs.saveNew": "Als neu speichern", "cs.png": "Als PNG exportieren",
+  "cs.savedOk": "Gespeichert", "cs.storeFail": "Der Chart konnte in diesem Browser nicht gespeichert werden.",
+  "cs.type": "Diagrammtyp", "cs.line": "Linie", "cs.area": "Fläche", "cs.step": "Stufen", "cs.log": "Log. Skala",
+  "cs.tools": "Zeichenwerkzeuge", "cs.cursor": "Verschieben", "cs.hline": "Horizontale Linie", "cs.trend": "Trendlinie", "cs.erase": "Löschen", "cs.clear": "Zeichnungen entfernen",
+  "cs.indicators": "Indikatoren", "cs.indicator": "Indikator", "cs.period": "Periode", "cs.add": "Hinzufügen", "cs.bb": "Bollinger",
+  "cs.panes": "Untere Bereiche", "cs.compare": "Vergleichen", "cs.compareWith": "Symbol zum Vergleich hinzufügen", "cs.remove": "Entfernen", "cs.none": "Keine Indikatoren",
+  "cs.saved": "Gespeicherte Charts", "cs.noSaved": "Noch keine gespeicherten Charts. Charts werden ausschließlich in diesem Browser gespeichert.",
+  "cs.help": "Ziehen Sie zum Verschieben, zoomen Sie mit dem Mausrad und doppelklicken Sie zum Zurücksetzen. Trendlinien werden mit zwei Klicks gezeichnet. Bei einem Vergleich werden Kurse als prozentuale Veränderung dargestellt und Zeichnungen ausgeblendet.",
+});
 
 // Words that come from the data: commodity groups and labels, ETF sectors.
 const TERMS = {

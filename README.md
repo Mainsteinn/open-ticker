@@ -20,7 +20,11 @@
 
 ## Features
 
-- **Four tabs:** Stocks (Nasdaq), ETFs (all US-listed), Crypto (top 100 coins by market cap) and Commodities (spot oil and gas plus commodity funds such as GLD, SLV and USO).
+- **Five tabs:** Overview, Stocks (Nasdaq), ETFs (all US-listed), Crypto (top 100 coins by market cap) and Commodities (spot metals, oil and gas plus commodity funds such as GLD, SLV and USO).
+- **Market overview tab:** index levels, a sector heatmap (Select Sector SPDR ETFs), a treemap of the most traded stocks, a crypto market map with Fear & Greed and Bitcoin dominance, commodity performance bars, market breadth and the largest moves, over one day, one week or one month.
+- **Chart studio** for every instrument: line, area or step chart, log scale, zoom and pan, SMA, EMA and Bollinger overlays, volume, RSI and MACD panes, comparison with up to four other symbols, horizontal and trend lines, PNG export, and named layouts saved in your browser.
+- **Press and hold** any instrument in a list to open a preview in place with a chart, returns, the 52-week range, the technical summary and the latest headlines.
+- **Legal notice** shown on the first visit, to be read to the end and accepted; it and the data sources are available from the footer.
 - **Market overview per tab:** Nasdaq 100, S&P 500 and Dow Jones levels on Stocks; total market cap, Bitcoin dominance and the Fear & Greed index on Crypto; spot gold, silver, oil and gas on Commodities.
 - **Technical analysis** on every page (SMA 20/50/200, golden and death cross, RSI, MACD, Bollinger Bands, momentum, volatility, drawdown) computed in the browser from daily closes, with SMA overlays on the chart.
 - **News of the week** for stocks and ETFs, with per-ticker sentiment.
@@ -28,7 +32,7 @@
 - **Search** across all four classes by ticker or name, with keyboard navigation (press <kbd>/</kbd>).
 - **Interactive price chart.** Move along the line to read the close and the change on any day; ranges from one week to two years.
 - **Returns and volume** over 1 week, 1 month, 3 and 6 months, 1 year and year to date, plus the 52-week range.
-- **Overview per tab** with advancing/declining breadth, top gainers and losers, and a sortable, filterable table with 30-day sparklines.
+- **Overview per tab** with top gainers and losers, and a sortable, filterable table with 30-day sparklines.
 - **Watchlist** kept in your browser's local storage. Nothing is sent anywhere.
 - **Logos** for stocks (and issuer logos for ETFs from listed issuers such as iShares, SPDR and Invesco) from the [us-stock-logos](https://www.npmjs.com/package/us-stock-logos) package, coin logos from CoinGecko and drawn icons for commodities. All are served from the site itself, so no third party sees visitors.
 - **Layouts for every screen:** ultrawide and standard monitors, tablets, phones, foldables (including windows that span the hinge) and small cover screens.

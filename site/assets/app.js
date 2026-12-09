@@ -271,6 +271,8 @@ async function renderOverview(c) {
   } else if (c === "crypto") {
     const mk = await getJSON("data/crypto_market.json").catch(() => null);
     hero = cryptoHero(mk, eyebrow, rows.length);
+  } else if (c === "etfs") {
+    hero = "";
   } else {
     hero = `
     <section class="hero">
@@ -525,6 +527,7 @@ async function renderDetail(kind, id) {
               <label class="ov-t ma50"><input type="checkbox" data-ov="50"> SMA 50</label>
               <label class="ov-t ma200"><input type="checkbox" data-ov="200"> SMA 200</label>
             </div>
+            <a class="more st-btn st-open" href="#/chart/${kind}/${encodeURIComponent(id)}">${t("cs.open")}</a>
           </div>
         </section>
         <div class="d-more">
@@ -808,11 +811,13 @@ function route() {
   window.onresize = null;
   delete document.body.dataset.trend;
   const h = location.hash;
+  const st = h.match(/^#\/chart\/([scm])\/([^?]+)(?:\?(.+))?$/);
   const m = h.match(/^#\/([scm])\/(.+)$/);
-  if (m) renderDetail(m[1], decodeURIComponent(m[2]));
+  if (st) renderStudio(st[1], decodeURIComponent(st[2]), st[3]);
+  else if (m) renderDetail(m[1], decodeURIComponent(m[2]));
   else {
-    const c = (h.match(/^#\/(stocks|etfs|crypto|commodities)/) || [])[1] || "stocks";
-    renderOverview(c);
+    const c = (h.match(/^#\/(overview|stocks|etfs|crypto|commodities)/) || [])[1] || "overview";
+    if (c === "overview") renderMarket(); else renderOverview(c);
   }
   window.scrollTo(0, 0);
 }
@@ -840,7 +845,7 @@ window.addEventListener("resize", () => {
     if (next === DEVICE) return;
     DEVICE = next;
     document.documentElement.dataset.device = next;
-    if (!/^#\/[scm]\//.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
+    if (!/^#\/(chart\/)?[scm]\//.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
   }, 200);
 });
 
@@ -857,13 +862,11 @@ const FOOT_SOURCES = [
 
 function applyStatic() {
   document.documentElement.lang = LANG;
-  document.getElementById("sources").innerHTML = FOOT_SOURCES.map(([k, name, url]) =>
-    `<div><dt>${t(k)}</dt><dd><a href="${url}" rel="noopener" target="_blank">${name}</a></dd></div>`).join("");
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); el.setAttribute("aria-label", t(el.dataset.i18nPh)); });
   document.querySelectorAll("[data-i18n-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); el.title = t(el.dataset.i18nLabel); });
-  document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
+  document.querySelectorAll(".seg[data-pref]").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
     b.setAttribute("aria-pressed", String(PREFS[seg.dataset.pref] === b.dataset.v))));
   if (INDEX) {
     const gen = new Date(INDEX.generated);
@@ -893,3 +896,4 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applyThe
 applyStatic();
 window.addEventListener("hashchange", route);
 route();
+if (!legalAccepted()) showLegal(true);
