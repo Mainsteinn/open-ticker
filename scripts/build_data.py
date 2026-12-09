@@ -53,7 +53,11 @@ MAX_DAYS = 504             # about two years of trading days, the free plan's hi
 MAX_NEW_DAYS = 50          # price days fetched per run; the free plan allows 5 calls a minute
 COMPLETE_MARKER = "SPY"    # a day file without this ETF predates ETF coverage and is fetched again
 CRYPTO_COUNT = 100         # top coins by market cap
-HOLDINGS_PER_RUN = 24      # Alpha Vantage's free plan allows 25 requests a day
+HOLDINGS_PER_RUN = 22      # Alpha Vantage's free plan allows 25 requests a day; 2 go to gold and silver
+NEWS_DAYS = 7              # news window shown on stock and ETF pages
+NEWS_PAGES = 8             # pages of 1,000 articles, at most
+NEWS_PER_TICKER = 12
+FNG_URL = "https://api.alternative.me/fng/?limit=400&format=json"
 HOLDINGS_POOL = 400        # the most traded ETFs take turns for holdings updates
 
 # Exchange-traded products that track commodities, shown on the Commodities tab.
@@ -72,10 +76,18 @@ COMMODITY_FUNDS = {
 }
 # Daily spot prices from FRED (Federal Reserve Bank of St. Louis).
 FRED_SERIES = {
-    "DCOILWTICO": ("WTI crude oil", "Energy", "USD per barrel"),
-    "DCOILBRENTEU": ("Brent crude oil", "Energy", "USD per barrel"),
-    "DHHNGSP": ("Henry Hub natural gas", "Energy", "USD per million BTU"),
+    "DCOILWTICO": ("WTI", "WTI crude oil", "Energy", "USD per barrel"),
+    "DCOILBRENTEU": ("BRENT", "Brent crude oil", "Energy", "USD per barrel"),
+    "DHHNGSP": ("NATGAS", "Henry Hub natural gas", "Energy", "USD per million BTU"),
 }
+# Index levels from FRED, shown at the top of the Stocks tab.
+FRED_INDICES = {
+    "NASDAQ100": ("NDX", "Nasdaq 100"),
+    "SP500": ("SPX", "S&P 500"),
+    "DJIA": ("DJI", "Dow Jones Industrial Average"),
+}
+# Spot gold and silver per troy ounce from Alpha Vantage.
+AV_METALS = {"XAU": ("Gold", "GOLD"), "XAG": ("Silver", "SILVER")}
 
 
 class RateLimiter:
@@ -289,8 +301,9 @@ def coingecko(path, key):
     return fetch_json(f"{COINGECKO_URL}{path}{sep}x_cg_demo_api_key={key}", BOT_UA, limiter=COINGECKO_LIMIT)
 
 
-def build_crypto(out_dir, key):
-    """Top coins by market cap with a year of daily closes, from CoinGecko."""
+def build_crypto(out_dir, key, caps=None):
+    """Top coins by market cap with a year of daily closes, from CoinGecko.
+    Fills `caps` with each coin's daily market caps."""
     if not key:
         print("warning: COINGECKO_API_KEY is not set, crypto is skipped", file=sys.stderr)
         return []
@@ -310,6 +323,9 @@ def build_crypto(out_dir, key):
             d = datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
             by_day[d] = [d_round(price), int(vols.get(d) or 0)]
         prices = [[d, *v] for d, v in sorted(by_day.items())]
+        if caps is not None:
+            caps[c["id"]] = {datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%Y-%m-%d"): m
+                             for t, m in hist.get("market_caps", []) if m}
         last = c.get("current_price")
         year = [p[1] for p in prices[-365:]]
         doc = {
@@ -402,33 +418,157 @@ def add_crypto_logos(out_dir, coins, rows):
 
 # ---------------------------------------------------------------- commodities
 
+def spot_doc(out_dir, sid, symbol, name, group, unit, prices, source, kind="spot"):
+    """Write data/m/<sid>.json for a daily series and return its list row."""
+    if not prices:
+        return None
+    last = prices[-1][1]
+    prev = prices[-2][1] if len(prices) > 1 else None
+    year = [p[1] for p in prices[-252:]]
+    doc = {
+        "type": kind, "symbol": symbol, "id": sid, "name": name, "fullName": name,
+        "exchange": "Index" if kind == "index" else "Spot", "group": group, "unit": unit, "priceSource": source,
+        "asOf": prices[-1][0], "last": last,
+        "change": round(last - prev, 4) if prev else None,
+        "changePct": round((last - prev) / prev, 6) if prev else None,
+        "high52": max(year), "low52": min(year), "prices": prices,
+    }
+    write_json(os.path.join(out_dir, "m", f"{sid}.json"), doc)
+    return {"s": symbol, "id": sid, "n": name, "g": group, "u": unit, "spot": 1, "p": last,
+            "c": doc["changePct"], "v": None, "k": [p[1] for p in prices[-30:]]}
+
+
+def fred_series(sid, key, start):
+    data = fetch_json(f"{FRED_URL}?series_id={sid}&api_key={key}&file_type=json&observation_start={start}", BOT_UA)
+    obs = (data or {}).get("observations", [])
+    return [[o["date"], float(o["value"]), 0] for o in obs if o.get("value") not in (None, ".", "")]
+
+
 def build_fred(out_dir, key, today):
+    """Spot energy prices and the three main US index levels."""
     if not key:
-        print("warning: FRED_API_KEY is not set, spot commodity prices are skipped", file=sys.stderr)
-        return []
+        print("warning: FRED_API_KEY is not set, spot commodity prices and indices are skipped", file=sys.stderr)
+        return [], []
     start = (today - timedelta(days=740)).isoformat()
+    rows, indices = [], []
+    for sid, (symbol, name, group, unit) in FRED_SERIES.items():
+        row = spot_doc(out_dir, sid, symbol, name, group, unit, fred_series(sid, key, start), "FRED")
+        if row:
+            rows.append(row)
+    for sid, (symbol, name) in FRED_INDICES.items():
+        row = spot_doc(out_dir, sid, symbol, name, "Index", "points", fred_series(sid, key, start), "FRED", kind="index")
+        if row:
+            indices.append(row)
+    return rows, indices
+
+
+def build_metals(out_dir, key):
+    """Daily spot gold and silver per troy ounce (two Alpha Vantage calls)."""
+    if not key:
+        return []
     rows = []
-    for sid, (name, group, unit) in FRED_SERIES.items():
-        data = fetch_json(f"{FRED_URL}?series_id={sid}&api_key={key}&file_type=json&observation_start={start}", BOT_UA)
-        obs = (data or {}).get("observations", [])
-        prices = [[o["date"], float(o["value"]), 0] for o in obs if o.get("value") not in (None, ".", "")]
-        if not prices:
+    cutoff = (datetime.now(timezone.utc).date() - timedelta(days=740)).isoformat()
+    for sid, (name, av_symbol) in AV_METALS.items():
+        data = fetch_json(f"{ALPHAVANTAGE_URL}?function=GOLD_SILVER_HISTORY&symbol={av_symbol}&interval=daily&apikey={key}",
+                          BOT_UA, limiter=AV_LIMIT)
+        pts = (data or {}).get("data") or []
+        if not pts:
+            note_error(ALPHAVANTAGE_URL, (data or {}).get("Information") or (data or {}).get("Note") or "no metal data")
             continue
-        last = prices[-1][1]
-        prev = prices[-2][1] if len(prices) > 1 else None
-        year = [p[1] for p in prices[-252:]]
-        doc = {
-            "type": "spot", "symbol": sid, "id": sid, "name": name, "fullName": f"{name} spot price",
-            "exchange": "Spot", "group": group, "unit": unit, "priceSource": "FRED",
-            "asOf": prices[-1][0], "last": last,
-            "change": round(last - prev, 4) if prev else None,
-            "changePct": round((last - prev) / prev, 6) if prev else None,
-            "high52": max(year), "low52": min(year), "prices": prices,
-        }
-        write_json(os.path.join(out_dir, "m", f"{sid}.json"), doc)
-        rows.append({"s": sid, "id": sid, "n": name, "g": group, "u": unit, "spot": 1, "p": last,
-                     "c": doc["changePct"], "v": None, "k": [p[1] for p in prices[-30:]]})
+        prices = sorted([[p["date"], d_round(float(p["price"])), 0] for p in pts
+                         if p.get("date", "") >= cutoff and p.get("price") not in (None, "", ".")])
+        row = spot_doc(out_dir, sid, sid, name, "Precious metals", "USD per troy ounce", prices, "AlphaVantage")
+        if row:
+            rows.append(row)
     return rows
+
+
+# ---------------------------------------------------------------- crypto market overview
+
+def build_crypto_market(out_dir, key, coins_caps):
+    """Total market cap, dominance and the Fear & Greed index for the Crypto tab.
+
+    coins_caps maps coin id -> {date: market cap} for the top coins; their sum gives a
+    daily history of Bitcoin's share, close to CoinGecko's own dominance figure."""
+    out = {}
+    g = coingecko("/global", key) if key else None
+    g = (g or {}).get("data") or {}
+    if g:
+        out.update({
+            "totalCap": (g.get("total_market_cap") or {}).get("usd"),
+            "totalVol": (g.get("total_volume") or {}).get("usd"),
+            "capChange": pct(g.get("market_cap_change_percentage_24h_usd")),
+            "dominance": {k: round(v / 100, 5) for k, v in sorted((g.get("market_cap_percentage") or {}).items(),
+                                                                 key=lambda kv: -kv[1])[:6]},
+            "coins": g.get("active_cryptocurrencies"),
+        })
+    if coins_caps:
+        days = sorted(set().union(*[set(v) for v in coins_caps.values()]))
+        hist = []
+        for d in days[-366:]:
+            total = sum(v.get(d, 0) for v in coins_caps.values())
+            btc = coins_caps.get("bitcoin", {}).get(d)
+            if total and btc:
+                hist.append([d, round(btc / total, 5), round(total)])
+        out["btcShare"] = hist
+    fng = fetch_json(FNG_URL, BOT_UA) or {}
+    pts = []
+    for p in fng.get("data") or []:
+        try:
+            d = datetime.fromtimestamp(int(p["timestamp"]), tz=timezone.utc).strftime("%Y-%m-%d")
+            pts.append([d, int(p["value"]), p.get("value_classification")])
+        except (KeyError, ValueError, TypeError):
+            continue
+    if pts:
+        out["fng"] = sorted(pts)[-366:]
+    if out:
+        out["generated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        write_json(os.path.join(out_dir, "crypto_market.json"), out)
+    return bool(out)
+
+
+# ---------------------------------------------------------------- news
+
+def build_news(out_dir, key, symbols, today):
+    """The past week's news from Massive, grouped by ticker into data/news/<SYMBOL>.json."""
+    if not key:
+        return 0
+    since = (today - timedelta(days=NEWS_DAYS)).isoformat()
+    wanted = set(symbols)
+    by_ticker = {}
+    url = None
+    for host in MASSIVE_HOSTS:
+        url = (f"{host}/v2/reference/news?published_utc.gte={since}&order=desc&sort=published_utc&limit=1000")
+        data = fetch_json(url + f"&apiKey={key}", BOT_UA, limiter=MASSIVE_LIMIT)
+        if data and data.get("results") is not None:
+            break
+        data = None
+    pages = 0
+    while data and pages < NEWS_PAGES:
+        pages += 1
+        for a in data.get("results") or []:
+            title = (a.get("title") or "").strip()
+            link = a.get("article_url") or ""
+            if not title or not link.startswith("http"):
+                continue
+            sentiment = {i.get("ticker"): i.get("sentiment") for i in a.get("insights") or []}
+            for tk in a.get("tickers") or []:
+                if tk not in wanted:
+                    continue
+                items = by_ticker.setdefault(tk, [])
+                if len(items) < NEWS_PER_TICKER and all(x["u"] != link for x in items):
+                    items.append({"t": title[:300], "u": link, "p": ((a.get("publisher") or {}).get("name") or "")[:80],
+                                  "d": a.get("published_utc"), "s": sentiment.get(tk)})
+        nxt = data.get("next_url")
+        if not nxt:
+            break
+        data = fetch_json(nxt + ("&" if "?" in nxt else "?") + f"apiKey={key}", BOT_UA, limiter=MASSIVE_LIMIT)
+    folder = os.path.join(out_dir, "news")
+    os.makedirs(folder, exist_ok=True)
+    for tk, items in by_ticker.items():
+        write_json(os.path.join(folder, f"{tk.replace('/', '-')}.json"), {"since": since, "items": items})
+    print(f"News for {len(by_ticker)} tickers from {pages} pages")
+    return len(by_ticker)
 
 
 # ---------------------------------------------------------------- ETF holdings
@@ -543,11 +683,17 @@ def main():
     etf_by_sym = {r["s"]: r for r in etf_rows}
     commodity_rows = [dict(etf_by_sym[s], g=COMMODITY_FUNDS[s][1], u=COMMODITY_FUNDS[s][0])
                       for s in COMMODITY_FUNDS if s in etf_by_sym]
-    commodity_rows += build_fred(args.out, env("FRED_API_KEY"), today)
-    crypto_rows = build_crypto(args.out, env("COINGECKO_API_KEY"))
+    spot_rows, index_rows = build_fred(args.out, env("FRED_API_KEY"), today)
+    metal_rows = build_metals(args.out, env("ALPHAVANTAGE_API_KEY"))
+    commodity_rows = metal_rows + spot_rows + commodity_rows
+    caps = {}
+    crypto_rows = build_crypto(args.out, env("COINGECKO_API_KEY"), caps)
+    build_crypto_market(args.out, env("COINGECKO_API_KEY"), caps)
+    build_news(args.out, env("MASSIVE_API_KEY"), [r["s"] for r in stock_rows + etf_rows], today)
 
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    lists = {"stocks": stock_rows, "etfs": etf_rows, "crypto": crypto_rows, "commodities": commodity_rows}
+    lists = {"stocks": stock_rows, "etfs": etf_rows, "crypto": crypto_rows, "commodities": commodity_rows,
+             "indices": index_rows}
     for name, rows in lists.items():
         write_json(os.path.join(args.out, "list", f"{name}.json"), {"generated": generated, "rows": rows})
     write_json(os.path.join(args.out, "index.json"), {

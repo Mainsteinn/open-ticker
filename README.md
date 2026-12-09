@@ -21,6 +21,9 @@
 ## Features
 
 - **Four tabs:** Stocks (Nasdaq), ETFs (all US-listed), Crypto (top 100 coins by market cap) and Commodities (spot oil and gas plus commodity funds such as GLD, SLV and USO).
+- **Market overview per tab:** Nasdaq 100, S&P 500 and Dow Jones levels on Stocks; total market cap, Bitcoin dominance and the Fear & Greed index on Crypto; spot gold, silver, oil and gas on Commodities.
+- **Technical analysis** on every page (SMA 20/50/200, golden and death cross, RSI, MACD, Bollinger Bands, momentum, volatility, drawdown) computed in the browser from daily closes, with SMA overlays on the chart.
+- **News of the week** for stocks and ETFs, with per-ticker sentiment.
 - **ETF holdings** with weights, top-10 concentration, sector split, net assets, expense ratio and dividend yield.
 - **Search** across all four classes by ticker or name, with keyboard navigation (press <kbd>/</kbd>).
 - **Interactive price chart.** Move along the line to read the close and the change on any day; ranges from one week to two years.
@@ -57,9 +60,12 @@ Alpha Vantage (ETF holdings)┘          └── previous days and holdings, r
 | Listed stocks and ETFs | [Nasdaq Trader symbol directory](https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs) | Daily |
 | Stock and ETF prices and volume | [Massive](https://massive.com) (free plan) | Daily, after the close |
 | Crypto prices, market cap, supply | [CoinGecko](https://www.coingecko.com) (free Demo API) | Daily |
-| Spot WTI, Brent and Henry Hub gas | [FRED](https://fred.stlouisfed.org), Federal Reserve Bank of St. Louis | Daily, as published |
+| Spot WTI, Brent and Henry Hub gas; Nasdaq 100, S&P 500 and Dow Jones levels | [FRED](https://fred.stlouisfed.org), Federal Reserve Bank of St. Louis | Daily, as published |
+| Spot gold and silver per troy ounce | [Alpha Vantage](https://www.alphavantage.co) (free plan) | Daily |
+| News headlines and sentiment | [Massive](https://massive.com) (free plan) | Daily, past 7 days |
+| Crypto Fear & Greed index | [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) | Daily |
 | Stock logos | [us-stock-logos](https://www.npmjs.com/package/us-stock-logos) (MIT tooling; trademarks belong to their owners) | Each run |
-| ETF holdings, weights and profile | [Alpha Vantage](https://www.alphavantage.co) (free plan) | 24 ETFs per day, most traded first |
+| ETF holdings, weights and profile | [Alpha Vantage](https://www.alphavantage.co) (free plan) | 22 ETFs per day, most traded first |
 
 Prices are end of day and may be delayed. Nothing on the site is investment advice.
 
@@ -91,6 +97,7 @@ history, so a new deployment reaches two years of history within about ten runs.
 
 - Prices are split-adjusted as of the day they were fetched, so a later split shows as a jump in the chart.
 - Financial statements and valuation ratios are not included yet.
+- Index levels come from FRED; S&P Dow Jones Indices and Nasdaq own the index data and their terms apply to republishing it.
 - The free Alpha Vantage plan allows 25 calls a day, so holdings for less traded ETFs fill in over a few weeks.
 - The free Massive plan is meant for individual use; check its terms before promoting a deployment widely.
 

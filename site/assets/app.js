@@ -98,6 +98,7 @@ function commodityMark(text) {
   return `<span class="logo ic ${tone}" aria-hidden="true">${ICON[icon]}</span>`;
 }
 function logo(c, r) {
+  if (r.g === "Index") return `<span class="logo el idx" aria-hidden="true">${esc({ NDX: "100", SPX: "500", DJI: "DJ" }[r.s] || r.s)}</span>`;
   if (c === "commodities" || r.spot) return commodityMark(`${r.u || ""} ${r.n || ""}`);
   const mono = esc((r.s || "?").replace(/[^A-Z0-9]/gi, "").slice(0, 1) || "?");
   if (!r.l) return `<span class="logo mono" data-t="${mono}" aria-hidden="true"></span>`;
@@ -126,7 +127,7 @@ function toggleWatch(key) {
 async function watchRows() {
   const keys = getWatch();
   if (!keys.length) return [];
-  const all = await Promise.all(Object.keys(CLASSES).map(async (c) => (await loadList(c)).map((r) => [keyOf(c, r), c, r])));
+  const all = await Promise.all([...Object.keys(CLASSES), "indices"].map(async (c) => (await loadList(c)).map((r) => [keyOf(c, r), c, r])));
   const map = new Map(all.flat().map(([k, c, r]) => [k, [c, r]]));
   return keys.map((k) => map.get(k)).filter(Boolean);
 }
@@ -139,7 +140,7 @@ async function search(term) {
   term = term.trim().toUpperCase();
   if (!term) return [];
   const results = [];
-  for (const c of Object.keys(CLASSES)) {
+  for (const c of [...Object.keys(CLASSES), "indices"]) {
     for (const r of await loadList(c)) {
       const name = (r.n || "").toUpperCase();
       let score = -1;
@@ -156,7 +157,7 @@ async function search(term) {
 function renderSuggest() {
   if (!sugItems.length) { suggest.hidden = true; return; }
   suggest.innerHTML = sugItems.map(({ c, r }, i) =>
-    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}">${logo(c, r)}<b>${esc(r.s)}</b><span>${esc(c === "commodities" ? term(r.n) : r.n)}</span><em>${CLASSES[c].label}</em></li>`).join("");
+    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}">${logo(c, r)}<b>${esc(r.s)}</b><span>${esc(c === "commodities" || c === "indices" ? term(r.n) : r.n)}</span><em>${CLASSES[c] ? CLASSES[c].label : t("type.index")}</em></li>`).join("");
   suggest.hidden = false;
 }
 
@@ -248,15 +249,32 @@ async function renderOverview(c) {
   const liquid = c === "stocks" || c === "etfs" ? priced.filter((r) => r.p >= 2 && (r.p * (r.v || 0)) >= 5e6) : priced;
   const gainers = liquid.filter((r) => r.c > 0).sort((a, b) => b.c - a.c).slice(0, 4);
   const losers = liquid.filter((r) => r.c < 0).sort((a, b) => a.c - b.c).slice(0, 4);
-  const watch = (await watchRows()).filter(([wc]) => wc === c);
+  const watch = (await watchRows()).filter(([wc]) => wc === c || (c === "stocks" && wc === "indices"));
   const asOf = idx?.asOf ? fmtDate(idx.asOf) : "";
   const share = priced.length ? Math.round((ups / priced.length) * 100) : 0;
 
-  const groups = c === "commodities" ? [...new Set(rows.map((r) => r.g))] : null;
-  app.innerHTML = `
+  const funds = c === "commodities" ? rows.filter((r) => !r.spot) : rows;
+  const groups = c === "commodities" ? [...new Set(funds.map((r) => r.g))] : null;
+  const eyebrow = `${meta.label}${asOf && c !== "crypto" ? ` · ${t("closeOf", { d: asOf })}` : ""}`;
+  let hero;
+  if (c === "stocks") {
+    const ix = await loadList("indices");
+    hero = `<section class="hero hero-q"><div><p class="eyebrow">${eyebrow}</p><h1>${t("h.indices")}</h1>
+      <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}</p></div>
+      ${ix.length ? qcards("indices", ix) : `<p class="muted">${t("notBuilt")}</p>`}</section>`;
+  } else if (c === "commodities") {
+    const spot = rows.filter((r) => r.spot);
+    hero = `<section class="hero hero-q"><div><p class="eyebrow">${eyebrow}</p><h1>${t("h.spot")}</h1>
+      <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}</p></div>
+      ${spot.length ? qcards(c, spot) : `<p class="muted">${t("notBuilt")}</p>`}</section>`;
+  } else if (c === "crypto") {
+    const mk = await getJSON("data/crypto_market.json").catch(() => null);
+    hero = cryptoHero(mk, eyebrow, rows.length);
+  } else {
+    hero = `
     <section class="hero">
       <div>
-        <p class="eyebrow">${meta.label}${asOf && c !== "crypto" ? ` · ${t("closeOf", { d: asOf })}` : ""}</p>
+        <p class="eyebrow">${eyebrow}</p>
         <h1>${t("upDown", { u: fmtInt(ups), d: fmtInt(downs) })}</h1>
         <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}${c === "etfs" ? t("heroEtf") : ""}</p>
       </div>
@@ -264,10 +282,12 @@ async function renderOverview(c) {
         <div class="bar"><span style="width:${share}%"></span></div>
         <small><span class="up">${t("advancing", { p: share })}</span><span class="down">${t("declining", { p: 100 - share })}</span></small>
       </div>
-    </section>
+    </section>`;
+  }
+  app.innerHTML = `${hero}
     <div class="cols">
       <div>
-        ${groups ? groups.map((g) => `<section class="block"><h2>${esc(term(g))}</h2>${tiles(c, rows.filter((r) => r.g === g))}</section>`).join("") : `
+        ${groups ? `<h2 class="sec">${t("h.funds")}</h2>` + groups.map((g) => `<section class="block"><h2>${esc(term(g))}</h2>${tiles(c, funds.filter((r) => r.g === g))}</section>`).join("") : `
         <section class="block"><h2>${t("gainers")}</h2>${tiles(c, gainers)}</section>
         <section class="block"><h2>${t("losers")}</h2>${tiles(c, losers)}</section>
         <section class="block">
@@ -280,6 +300,7 @@ async function renderOverview(c) {
       </aside>
     </div>`;
 
+  app.querySelectorAll("[data-mini]").forEach(drawMini);
   if (groups) return;
   // Full list: sortable by column, filterable, shown a page at a time.
   let sortKey = c === "crypto" ? "m" : "dv", dir = -1, shown = PAGE, filter = "";
@@ -328,11 +349,12 @@ function sliceRange(prices, r) {
 }
 
 // Draws a clean line chart with a soft fill. onScrub(point | null, first) follows the pointer.
-function drawChart(el, pts, onScrub) {
+function drawChart(el, pts, onScrub, overlays = []) {
   if (pts.length < 2) { el.innerHTML = `<p class="empty">${t("noHistory")}</p>`; return; }
   const W = el.clientWidth || 800, H = el.clientHeight || 320, pad = 14;
   const vals = pts.map((p) => p[1]);
-  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || max * 0.01 || 1;
+  const every = vals.concat(...overlays.map((o) => o.vals.filter((v) => v != null)));
+  const min = Math.min(...every), max = Math.max(...every), span = max - min || max * 0.01 || 1;
   const x = (i) => (i / (pts.length - 1)) * W;
   const y = (v) => pad + (1 - (v - min) / span) * (H - pad * 2);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
@@ -345,6 +367,7 @@ function drawChart(el, pts, onScrub) {
       </linearGradient></defs>
       <path class="area" d="${line}L${W},${H}L0,${H}Z" fill="url(#fade)"/>
       <line class="base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+      ${overlays.map((o) => `<path class="ov ${o.cls}" d="${o.vals.map((v, i) => v == null ? "" : `${o.vals[i - 1] == null ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")}"/>`).join("")}
       <path class="line" d="${line}"/>
       <line class="cursor" y1="0" y2="${H}" visibility="hidden"/>
       <circle class="dot" r="5" visibility="hidden"/>
@@ -384,7 +407,7 @@ function periodReturn(prices, days) {
   return (s[s.length - 1][1] - s[0][1]) / s[0][1];
 }
 
-function statsHtml(d) {
+function statsHtml(d, cur = "$") {
   const p = d.prices;
   const vols = p.slice(-20).map((x) => x[2]).filter(Boolean);
   const avgVol = vols.length ? vols.reduce((s, v) => s + v, 0) / vols.length : null;
@@ -396,15 +419,15 @@ function statsHtml(d) {
     [t("s.3m"), ret(periodReturn(p, 92))],
     [t("s.ytd"), ret(periodReturn(p, "ytd"))],
     [t("s.1y"), ret(periodReturn(p, 366))],
-    [t("s.hi52"), "$" + fmtPrice(d.high52)],
-    [t("s.lo52"), "$" + fmtPrice(d.low52)],
+    [t("s.hi52"), cur + fmtPrice(d.high52)],
+    [t("s.lo52"), cur + fmtPrice(d.low52)],
     [t("s.fromHi"), d.high52 && d.last ? ret((d.last - d.high52) / d.high52) : "–"],
   ];
   if (d.type === "crypto") {
     stats.push([t("s.mcap"), "$" + fmtBig(d.marketCap)], [t("s.rank"), d.rank ? `#${d.rank}` : "–"],
       [t("s.supply"), fmtBig(d.supply)], [t("s.maxSupply"), d.maxSupply ? fmtBig(d.maxSupply) : t("s.none")],
       [t("s.ath"), `$${fmtPrice(d.ath)}`], [t("s.vol24"), last ? "$" + fmtBig(last[2]) : "–"]);
-  } else if (d.type !== "spot") {
+  } else if (d.type !== "spot" && d.type !== "index") {
     stats.push([t("s.vol"), fmtBig(last ? last[2] : null)], [t("s.avgVol"), fmtBig(avgVol)],
       [t("s.dvol"), last ? "$" + fmtBig(last[1] * last[2]) : "–"]);
   }
@@ -467,14 +490,15 @@ async function renderDetail(kind, id) {
   }
   const commodityFund = d.type === "etf" && (await loadList("commodities")).some((r) => r.s === d.symbol && !r.spot);
   setTab(d.type === "crypto" ? "crypto" : d.type === "spot" || commodityFund ? "commodities" : d.type === "etf" ? "etfs" : "stocks");
-  const cls_ = kind === "c" ? "crypto" : kind === "m" || commodityFund ? "commodities" : d.type === "etf" ? "etfs" : "stocks";
+  const cls_ = d.type === "index" ? "indices" : kind === "c" ? "crypto" : kind === "m" || commodityFund ? "commodities" : d.type === "etf" ? "etfs" : "stocks";
+  const cur = d.type === "index" ? "" : "$";
   const listRow = (await loadList(cls_)).find((r) => (kind === "s" ? r.s === d.symbol : r.id === id));
-  const mark = logo(cls_, listRow || { s: d.symbol, n: d.name, spot: kind === "m" ? 1 : 0 });
+  const mark = logo(cls_, listRow || { s: d.symbol, n: d.name, g: d.group, spot: kind === "m" ? 1 : 0 });
   const lmap = new Map(d.profile ? (await loadList("stocks")).map((r) => [r.s, r]) : []);
   const key = kind === "s" ? `s:${d.symbol}` : `${kind}:${id}`;
   const watching = getWatch().includes(key);
-  const unit = d.unit ? ` <small class="muted">${esc(term(d.unit))}</small>` : "";
-  document.title = `${d.symbol} $${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
+  const unit = d.unit && d.type !== "index" ? ` <small class="muted">${esc(term(d.unit))}</small>` : "";
+  document.title = `${d.symbol} ${cur}${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
   let range = 366;
   const typeLabel = d.type === "etf" && commodityFund ? t("type.fund") : d.type ? t("type." + d.type) : "";
 
@@ -484,28 +508,36 @@ async function renderDetail(kind, id) {
         <section class="card quote-card">
           <div class="quote-top">
             <div class="title-id">${mark}<div>
-              <p class="eyebrow">${esc(d.symbol)} · ${esc(typeLabel)}${d.exchange && d.type !== "crypto" && d.type !== "spot" ? ` · ${esc(d.exchange)}` : ""}</p>
-              <h1>${esc(d.type === "etf" ? titleCase(d.name).replace(/\bEtf\b/g, "ETF") : d.type === "spot" ? term(d.name) : d.name)}</h1>
+              <p class="eyebrow">${esc(d.symbol)} · ${esc(typeLabel)}${d.exchange && !["crypto", "spot", "index"].includes(d.type) ? ` · ${esc(d.exchange)}` : ""}</p>
+              <h1>${esc(d.type === "etf" ? titleCase(d.name).replace(/\bEtf\b/g, "ETF") : d.type === "spot" || d.type === "index" ? term(d.name) : d.name)}</h1>
             </div></div>
             <button class="watch" aria-pressed="${watching}">${watching ? t("watching") : t("watch")}</button>
           </div>
-          <div class="big num" id="big">$${fmtPrice(d.last)}${unit}</div>
+          <div class="big num" id="big">${cur}${fmtPrice(d.last)}${unit}</div>
           <div class="delta num" id="delta"></div>
           <div class="chart" id="chart"></div>
-          <div class="ranges" role="group" aria-label="Chart range">
-            ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${t("r." + k)}</button>`).join("")}
+          <div class="chart-foot">
+            <div class="ranges" role="group" aria-label="${t("chartRange")}">
+              ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${t("r." + k)}</button>`).join("")}
+            </div>
+            <div class="ovs">
+              <label class="ov-t ma50"><input type="checkbox" data-ov="50"> SMA 50</label>
+              <label class="ov-t ma200"><input type="checkbox" data-ov="200"> SMA 200</label>
+            </div>
           </div>
         </section>
-        <section class="block" id="stats">${statsHtml(d)}</section>
+        <section class="block" id="stats">${statsHtml(d, cur)}</section>
+        ${taHtml(d)}
+        ${d.type === "stock" || d.type === "etf" ? `<section class="block" id="news"><h2>${t("news")}</h2><p class="muted">${t("loading")}</p></section>` : ""}
         ${holdingsHtml(d.profile, lmap)}
         ${d.type === "etf" && !d.profile ? `<p class="note">${t("noHold")}</p>` : ""}
         <p class="note">${d.prices.length ? `${source(d.priceSource)} ${t("lastPoint", { d: fmtDate(d.asOf) })}` : t("noPrices")}</p>
       </div>
       <aside class="side">
         <section class="card summary">
-          <div class="row"><span class="muted">${t("lastPrice")}</span><b class="num">$${fmtPrice(d.last)}</b></div>
+          <div class="row"><span class="muted">${t("lastPrice")}</span><b class="num">${cur}${fmtPrice(d.last)}</b></div>
           <div class="row"><span class="muted">${d.type === "crypto" ? t("change24") : t("dayChange")}</span>${chg(d.changePct)}</div>
-          <div class="row"><span class="muted">${t("range52")}</span><b class="num">$${fmtPrice(d.low52)} – $${fmtPrice(d.high52)}</b></div>
+          <div class="row"><span class="muted">${t("range52")}</span><b class="num">${cur}${fmtPrice(d.low52)} – ${cur}${fmtPrice(d.high52)}</b></div>
           ${d.high52 && d.low52 && d.last ? `<div class="range52"><span style="left:${Math.min(100, Math.max(0, ((d.last - d.low52) / (d.high52 - d.low52 || 1)) * 100))}%"></span></div>` : ""}
         </section>
       </aside>
@@ -516,16 +548,21 @@ async function renderDetail(kind, id) {
   const showDelta = (p, first, text) => {
     const ch = p[1] - first[1], pct = first[1] ? ch / first[1] : null;
     delta.className = `delta num ${cls(ch)}`;
-    delta.innerHTML = `${ch >= 0 ? "+" : "−"}$${fmtPrice(Math.abs(ch))} (${fmtPct(pct)}) <span class="muted">${text}</span>`;
+    delta.innerHTML = `${ch >= 0 ? "+" : "−"}${cur}${fmtPrice(Math.abs(ch))} (${fmtPct(pct)}) <span class="muted">${text}</span>`;
   };
+  const closes = d.prices.map((p) => p[1]);
+  const MA = { 50: sma(closes, 50), 200: sma(closes, 200) };
+  const shownOv = new Set();
   const draw = () => {
     const pts = sliceRange(d.prices, range);
+    const off = d.prices.length - pts.length;
+    const overlays = [...shownOv].map((n) => ({ cls: "ma" + n, vals: MA[n].slice(off) }));
     document.body.dataset.trend = pts.length > 1 && pts[pts.length - 1][1] < pts[0][1] ? "down" : "up";
     if (pts.length > 1) showDelta(pts[pts.length - 1], pts[0], label());
     drawChart(chartEl, pts, (p, first) => {
-      if (p) { big.innerHTML = `$${fmtPrice(p[1])}${unit}`; showDelta(p, first, fmtDate(p[0])); }
-      else { big.innerHTML = `$${fmtPrice(d.last)}${unit}`; showDelta(pts[pts.length - 1], first, label()); }
-    });
+      if (p) { big.innerHTML = `${cur}${fmtPrice(p[1])}${unit}`; showDelta(p, first, fmtDate(p[0])); }
+      else { big.innerHTML = `${cur}${fmtPrice(d.last)}${unit}`; showDelta(pts[pts.length - 1], first, label()); }
+    }, overlays);
   };
   draw();
   app.querySelectorAll(".ranges button").forEach((b) => b.addEventListener("click", () => {
@@ -533,6 +570,11 @@ async function renderDetail(kind, id) {
     range = Object.fromEntries(RANGES)[b.dataset.r];
     draw();
   }));
+  app.querySelectorAll(".ovs input").forEach((cb) => cb.addEventListener("change", () => {
+    if (cb.checked) shownOv.add(cb.dataset.ov); else shownOv.delete(cb.dataset.ov);
+    draw();
+  }));
+  if (d.type === "stock" || d.type === "etf") loadNews(d.symbol);
   const btn = app.querySelector(".watch");
   btn.addEventListener("click", () => {
     const on = toggleWatch(key);
@@ -548,6 +590,209 @@ async function renderDetail(kind, id) {
   });
   let rt;
   window.onresize = () => { clearTimeout(rt); rt = setTimeout(draw, 120); };
+}
+
+// ------------------------------------------------------------ hero cards
+
+const SHORT_UNIT = { "USD per troy ounce": "/oz", "USD per barrel": "/bbl", "USD per million BTU": "/MMBtu" };
+
+function qcards(c, rows) {
+  return `<div class="qcards">${rows.map((r) => {
+    const cur = r.g === "Index" ? "" : "$";
+    const u = SHORT_UNIT[r.u] ? ` <small>${SHORT_UNIT[r.u]}</small>` : "";
+    return `<a class="qcard" href="${hrefOf(c, r)}">
+      <span class="id">${logo(c, r)}<span class="who"><b>${esc(term(r.n))}</b><small>${esc(r.s)}</small></span></span>
+      <span class="q-val num">${cur}${fmtPrice(r.p)}${u}</span>
+      ${chg(r.c)}
+      ${sparkline(r.k, 160, 36)}
+    </a>`;
+  }).join("")}</div>`;
+}
+
+// ------------------------------------------------------------ crypto market panel
+
+const FNG_KEYS = { "Extreme Fear": "fng.xfear", Fear: "fng.fear", Neutral: "fng.neutral", Greed: "fng.greed", "Extreme Greed": "fng.xgreed" };
+
+function cryptoHero(mk, eyebrow, n) {
+  const head = `<div><p class="eyebrow">${eyebrow}</p><h1>${t("h.crypto")}</h1>
+    <p class="muted">${t("heroText", { n: fmtInt(n), noun: CLASSES.crypto.noun })}</p></div>`;
+  if (!mk) return `<section class="hero hero-q">${head}<p class="muted">${t("notBuilt")}</p></section>`;
+  const dom = mk.dominance || {};
+  const fng = (mk.fng || []).at(-1);
+  const fngVal = fng ? fng[1] : null;
+  const stat = (k, v, extra = "") => `<div class="m-stat"><span>${k}</span><b class="num">${v}</b>${extra}</div>`;
+  return `<section class="hero hero-q">${head}
+    <div class="mkt">
+      <div class="m-stats">
+        ${stat(t("m.cap"), "$" + fmtBig(mk.totalCap), chg(mk.capChange))}
+        ${stat(t("m.vol"), "$" + fmtBig(mk.totalVol))}
+        ${stat(t("m.btcDom"), dom.btc != null ? fmtPct(dom.btc, false) : "–")}
+        ${stat(t("m.ethDom"), dom.eth != null ? fmtPct(dom.eth, false) : "–")}
+        <div class="m-stat fng"><span>${t("m.fng")}</span>
+          <b class="num">${fngVal ?? "–"} <small>${fng ? esc(t(FNG_KEYS[fng[2]] || "fng.neutral")) : ""}</small></b>
+          ${fngVal != null ? `<span class="fng-bar"><span style="left:${fngVal}%"></span></span>` : ""}
+        </div>
+      </div>
+      <div class="m-charts">
+        ${mk.fng?.length ? `<figure class="mini-fig"><figcaption>${t("m.fngYear")}</figcaption><div class="mini" data-mini="fng"></div></figure>` : ""}
+        ${mk.btcShare?.length ? `<figure class="mini-fig"><figcaption>${t("m.btcYear")}</figcaption><div class="mini" data-mini="btc"></div></figure>` : ""}
+      </div>
+      <p class="note">${t("m.note")}</p>
+    </div></section>`;
+}
+
+let MARKET = null;
+async function drawMini(el) {
+  MARKET = MARKET || await getJSON("data/crypto_market.json").catch(() => null);
+  if (!MARKET) return;
+  const kind = el.dataset.mini;
+  const pts = kind === "fng" ? MARKET.fng.map((p) => [p[0], p[1]]) : MARKET.btcShare.map((p) => [p[0], p[1] * 100]);
+  if (pts.length < 2) return;
+  const W = el.clientWidth || 300, H = el.clientHeight || 120, pad = 6;
+  const vals = pts.map((p) => p[1]);
+  const lo = kind === "fng" ? 0 : Math.min(...vals) - 1, hi = kind === "fng" ? 100 : Math.max(...vals) + 1;
+  const x = (i) => (i / (pts.length - 1)) * W, y = (v) => pad + (1 - (v - lo) / (hi - lo)) * (H - pad * 2);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const bands = kind === "fng" ? [[0, 25, "xfear"], [25, 45, "fear"], [45, 55, "neutral"], [55, 75, "greed"], [75, 100, "xgreed"]]
+    .map(([a, b, k]) => `<rect class="band ${k}" x="0" width="${W}" y="${y(b)}" height="${y(a) - y(b)}"/>`).join("") : "";
+  const last = pts[pts.length - 1];
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(kind)}">${bands}
+    <path class="mline ${kind}" d="${line}"/><circle class="mdot" cx="${x(pts.length - 1)}" cy="${y(last[1])}" r="3.5"/></svg>
+    <span class="mini-last num">${kind === "fng" ? Math.round(last[1]) : fmtPct(last[1] / 100, false)}</span>
+    <span class="mini-axis"><span>${fmtDate(pts[0][0])}</span><span>${fmtDate(last[0])}</span></span>`;
+}
+
+// ------------------------------------------------------------ technical analysis
+
+function sma(a, n) {
+  const out = new Array(a.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) {
+    sum += a[i];
+    if (i >= n) sum -= a[i - n];
+    if (i >= n - 1) out[i] = sum / n;
+  }
+  return out;
+}
+function ema(a, n) {
+  const out = new Array(a.length).fill(null);
+  if (a.length < n) return out;
+  const k = 2 / (n + 1);
+  let e = a.slice(0, n).reduce((s, v) => s + v, 0) / n;
+  out[n - 1] = e;
+  for (let i = n; i < a.length; i++) { e = a[i] * k + e * (1 - k); out[i] = e; }
+  return out;
+}
+function rsi(a, n = 14) {
+  if (a.length <= n) return null;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = a[i] - a[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= n; l /= n;
+  for (let i = n + 1; i < a.length; i++) {
+    const d = a[i] - a[i - 1];
+    g = (g * (n - 1) + Math.max(d, 0)) / n;
+    l = (l * (n - 1) + Math.max(-d, 0)) / n;
+  }
+  return l === 0 ? 100 : 100 - 100 / (1 + g / l);
+}
+
+function technicals(d) {
+  const c = d.prices.map((p) => p[1]).filter((v) => v != null && v > 0);
+  if (c.length < 30) return null;
+  const last = c[c.length - 1];
+  const at = (arr) => arr[arr.length - 1];
+  const rows = [];
+  const sig = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+  for (const n of [20, 50, 200]) {
+    if (c.length < n) continue;
+    const m = at(sma(c, n));
+    rows.push([`SMA ${n}`, fmtPrice(m), sig(last - m), t(last >= m ? "ta.above" : "ta.below")]);
+  }
+  if (c.length >= 200) {
+    const m50 = at(sma(c, 50)), m200 = at(sma(c, 200));
+    rows.push([t("ta.cross"), `${fmtPrice(m50)} / ${fmtPrice(m200)}`, sig(m50 - m200), t(m50 >= m200 ? "ta.golden" : "ta.death")]);
+  }
+  const r = rsi(c, 14);
+  if (r != null) rows.push(["RSI 14", fmtNum(r, 1), r < 30 ? 1 : r > 70 ? -1 : 0, t(r < 30 ? "ta.oversold" : r > 70 ? "ta.overbought" : "ta.neutralZone")]);
+  if (c.length >= 35) {
+    const e12 = ema(c, 12), e26 = ema(c, 26);
+    const macd = c.map((_, i) => (e12[i] != null && e26[i] != null ? e12[i] - e26[i] : null));
+    const valid = macd.filter((v) => v != null);
+    const signal = at(ema(valid, 9));
+    const m = at(valid);
+    rows.push(["MACD 12/26/9", `${fmtNum(m, 2)} / ${fmtNum(signal, 2)}`, sig(m - signal), t(m >= signal ? "ta.macdUp" : "ta.macdDown")]);
+  }
+  if (c.length >= 20) {
+    const w = c.slice(-20), mean = w.reduce((s, v) => s + v, 0) / 20;
+    const sd = Math.sqrt(w.reduce((s, v) => s + (v - mean) ** 2, 0) / 20);
+    const pb = sd ? (last - (mean - 2 * sd)) / (4 * sd) : 0.5;
+    rows.push([t("ta.bb"), fmtNum(pb * 100, 0) + "%B", pb < 0 ? 1 : pb > 1 ? -1 : 0, t(pb < 0 ? "ta.belowBand" : pb > 1 ? "ta.aboveBand" : "ta.inBand")]);
+  }
+  if (c.length >= 22) {
+    const roc = last / c[c.length - 22] - 1;
+    rows.push([t("ta.roc"), fmtPct(roc), sig(roc), t(roc >= 0 ? "ta.rising" : "ta.falling")]);
+  }
+  // Information only: volatility and drawdown.
+  const info = [];
+  if (c.length >= 31) {
+    const rets = c.slice(-31).map((v, i, a) => (i ? Math.log(v / a[i - 1]) : null)).slice(1);
+    const mean = rets.reduce((s, v) => s + v, 0) / rets.length;
+    const sd = Math.sqrt(rets.reduce((s, v) => s + (v - mean) ** 2, 0) / (rets.length - 1));
+    info.push([t("ta.vol"), fmtPct(sd * Math.sqrt(d.type === "crypto" ? 365 : 252), false)]);
+  }
+  const yr = c.slice(-252);
+  let peak = yr[0], dd = 0;
+  for (const v of yr) { peak = Math.max(peak, v); dd = Math.min(dd, v / peak - 1); }
+  info.push([t("ta.dd"), fmtPct(dd)]);
+  const score = rows.reduce((s, r) => s + r[2], 0);
+  return { rows, info, score, bull: rows.filter((r) => r[2] > 0).length, bear: rows.filter((r) => r[2] < 0).length };
+}
+
+function taHtml(d) {
+  const ta = technicals(d);
+  if (!ta) return "";
+  const n = ta.rows.length || 1, ratio = ta.score / n;
+  const verdict = ratio >= 0.5 ? "strongBull" : ratio > 0.15 ? "bull" : ratio <= -0.5 ? "strongBear" : ratio < -0.15 ? "bear" : "neutral";
+  const pos = Math.round(((ratio + 1) / 2) * 100);
+  const pill = (v) => `<span class="pill ${v > 0 ? "pos" : v < 0 ? "neg" : "neu"}">${t(v > 0 ? "ta.bullish" : v < 0 ? "ta.bearish" : "ta.neutral")}</span>`;
+  return `<section class="block">
+    <div class="block-head"><h2>${t("ta.title")}</h2><small class="muted">${t("ta.basis")}</small></div>
+    <div class="ta">
+      <div class="ta-sum">
+        <span class="muted">${t("ta.summary")}</span>
+        <b class="verdict ${verdict}">${t("ta." + verdict)}</b>
+        <span class="gauge"><span style="left:${pos}%"></span></span>
+        <small class="muted">${t("ta.counts", { b: ta.bull, n: ta.rows.length - ta.bull - ta.bear, s: ta.bear })}</small>
+        <dl class="ta-info">${ta.info.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>
+      </div>
+      <table class="ta-t"><thead><tr><th>${t("ta.ind")}</th><th>${t("ta.value")}</th><th>${t("ta.signal")}</th></tr></thead>
+        <tbody>${ta.rows.map(([k, v, s, why]) => `<tr><td><b>${esc(k)}</b><span class="sub">${esc(why)}</span></td><td class="num">${v}</td><td>${pill(s)}</td></tr>`).join("")}</tbody>
+      </table>
+    </div>
+    <p class="note">${t("ta.note")}</p>
+  </section>`;
+}
+
+// ------------------------------------------------------------ news
+
+function ago(iso) {
+  const h = Math.max(0, (Date.now() - new Date(iso)) / 36e5);
+  const rtf = new Intl.RelativeTimeFormat(LOC, { numeric: "auto" });
+  return h < 1 ? rtf.format(-Math.max(1, Math.round(h * 60)), "minute") : h < 24 ? rtf.format(-Math.round(h), "hour") : rtf.format(-Math.round(h / 24), "day");
+}
+
+async function loadNews(sym) {
+  const box = document.getElementById("news");
+  if (!box) return;
+  let items = [];
+  try { items = (await getJSON(`data/news/${encodeURIComponent(sym.replace("/", "-"))}.json`)).items || []; } catch { items = []; }
+  if (!document.body.contains(box)) return;
+  items = items.filter((n) => /^https?:\/\//.test(n.u || ""));
+  box.innerHTML = `<div class="block-head"><h2>${t("news")}</h2><small class="muted">${t("newsWeek")}</small></div>` + (items.length ? `
+    <ul class="news">${items.map((n) => `<li>
+      <a href="${esc(n.u)}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a>
+      <small class="muted">${esc(n.p)}${n.d ? ` · ${esc(ago(n.d))}` : ""}${n.s ? ` · <span class="sent ${n.s === "positive" ? "pos" : n.s === "negative" ? "neg" : "neu"}">${t("sent." + (["positive", "negative"].includes(n.s) ? n.s : "neutral"))}</span>` : ""}</small>
+    </li>`).join("")}</ul><p class="note">${t("newsNote")}</p>` : `<p class="empty">${t("noNews")}</p>`);
 }
 
 // ------------------------------------------------------------ router
