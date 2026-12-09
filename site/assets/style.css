@@ -140,11 +140,6 @@ h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
 .stat dd { margin: 2px 0 0; font-weight: 600; }
 .block h2 + .stats { margin-top: 10px; }
 
-.intraday { margin-top: 16px; }
-.intraday h2 { font-size: 17px; margin: 0; }
-.intraday .note { margin: 2px 0 10px; }
-#tv { min-height: 220px; }
-.tradingview-widget-copyright { font-size: 12px; color: var(--muted); }
 .row { display: flex; justify-content: space-between; padding: 6px 0; }
 .watch {
   width: 100%; margin-top: 14px; padding: 12px; font: inherit; font-weight: 700; cursor: pointer;
