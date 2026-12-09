@@ -72,8 +72,13 @@ function barsHtml(c, rows) {
 }
 
 function breadthRow(label, rows, c) {
-  const vals = rows.map((r) => periodChange(r, c)).filter((v) => v != null);
-  const u = vals.filter((v) => v > 0).length, d = vals.filter((v) => v < 0).length, n = vals.length || 1;
+  let u = 0, d = 0, n = 1;
+  if (!rows) return "";
+  if (typeof rows[0] === "number") { [u, d] = rows; n = u + d || 1; }
+  else {
+    const vals = rows.map((r) => periodChange(r, c)).filter((v) => v != null);
+    u = vals.filter((v) => v > 0).length; d = vals.filter((v) => v < 0).length; n = vals.length || 1;
+  }
   const share = Math.round((u / n) * 100);
   return `<div class="br-row"><div class="br-top"><b>${label}</b><small class="muted">${t("ov.adv", { u: fmtInt(u), d: fmtInt(d) })}</small></div>
     <div class="breadth"><div class="bar"><span style="width:${share}%"></span></div>
@@ -84,18 +89,27 @@ async function renderMarket() {
   setTab("overview");
   document.title = `${t("tab.overview")} · Open Ticker`;
   app.innerHTML = `<p class="muted">${t("loading")}</p>`;
-  const [idx, stocks, etfs, crypto, comm, ix, mk] = await Promise.all([
-    loadIndex().catch(() => null), loadList("stocks"), loadList("etfs"), loadList("crypto"), loadList("commodities"), loadList("indices"),
-    getJSON("data/crypto_market.json").catch(() => null),
-  ]);
+  // The daily build writes a small summary for this page; the full lists are the fallback.
+  const [idx, ov, mk] = await Promise.all([loadIndex().catch(() => null), getJSON("data/overview.json").catch(() => null),
+    getJSON("data/crypto_market.json").catch(() => null)]);
+  let stocks = [], etfs = [], crypto = [], comm, ix;
+  if (ov) { comm = ov.commodities || []; ix = ov.indices || []; }
+  else [stocks, etfs, crypto, comm, ix] = await Promise.all(["stocks", "etfs", "crypto", "commodities", "indices"].map(loadList));
   const draw = () => {
-    const sectors = SECTOR_ETFS.map((s) => etfs.find((r) => r.s === s)).filter(Boolean);
+    const sectors = ov ? ov.sectors : SECTOR_ETFS.map((s) => etfs.find((r) => r.s === s)).filter(Boolean);
     const liquid = stocks.filter((r) => r.p != null && r.p >= 2);
     const dv = (r) => (r.p || 0) * (r.v || 0);
-    const big = liquid.slice().sort((a, b) => dv(b) - dv(a)).slice(0, DEVICE === "phone" ? 24 : 40);
-    const coins = crypto.filter((r) => r.m).slice(0, DEVICE === "phone" ? 16 : 24);
-    const movers = liquid.filter((r) => r.p * (r.v || 0) >= 5e6).map((r) => [r, periodChange(r, "stocks")]).filter(([, v]) => v != null);
-    const top = movers.slice().sort((a, b) => b[1] - a[1]).slice(0, 5), bottom = movers.slice().sort((a, b) => a[1] - b[1]).slice(0, 5);
+    const big = (ov ? ov.big : liquid.slice().sort((a, b) => dv(b) - dv(a))).slice(0, DEVICE === "phone" ? 24 : 40);
+    const coins = (ov ? ov.coins : crypto.filter((r) => r.m)).slice(0, DEVICE === "phone" ? 16 : 24);
+    let top, bottom, movers;
+    if (ov) {
+      const m = ov.movers[OV_PERIOD] || { up: [], down: [] };
+      top = m.up.map((r) => [r, periodChange(r, "stocks")]); bottom = m.down.map((r) => [r, periodChange(r, "stocks")]);
+      movers = [...top, ...bottom];
+    } else {
+      movers = liquid.filter((r) => r.p * (r.v || 0) >= 5e6).map((r) => [r, periodChange(r, "stocks")]).filter(([, v]) => v != null);
+      top = movers.slice().sort((a, b) => b[1] - a[1]).slice(0, 5); bottom = movers.slice().sort((a, b) => a[1] - b[1]).slice(0, 5);
+    }
     const moverList = (list) => `<ul class="rows">${list.map(([r, v]) => `<li><a href="${hrefOf("stocks", r)}" data-lp>${logo("stocks", r)}
       <span class="who"><b>${esc(r.s)}</b><small>${esc(r.n)}</small></span><span class="px"><b class="num">$${fmtPrice(r.p)}</b>${chg(v)}</span></a></li>`).join("")}</ul>`;
     const dom = mk?.dominance || {}, fng = (mk?.fng || []).at(-1);
@@ -114,7 +128,7 @@ async function renderMarket() {
           <div class="hm-grid">${sectors.map((r) => { const v = periodChange(r, "etfs"); return `<a class="hm-cell" href="${hrefOf("etfs", r)}" data-lp style="${heatStyle(v, heatScale())}">
             <span>${esc(t("sec." + r.s))}</span><b class="num">${v == null ? "–" : fmtPct(v)}</b><small>${esc(r.s)}</small></a>`; }).join("")}</div></section>` : ""}
         <section class="card ov-breadth"><h2>${t("ov.breadth")}</h2>
-          ${breadthRow(t("tab.stocks"), stocks, "stocks")}${breadthRow(t("tab.etfs"), etfs, "etfs")}${breadthRow(t("tab.crypto"), crypto, "crypto")}
+          ${["stocks", "etfs", "crypto"].map((c) => breadthRow(t("tab." + c), ov ? ov.breadth[c]?.[OV_PERIOD] : (c === "stocks" ? stocks : c === "etfs" ? etfs : crypto), c)).join("")}
         </section>
         ${big.length ? `<section class="card ov-map"><div class="block-head"><h2>${t("ov.map")}</h2><small class="muted">${t("ov.mapNote")}</small></div>
           ${treemapHtml("stocks", big, dv, phone ? 1.1 : 0.5)}</section>` : ""}

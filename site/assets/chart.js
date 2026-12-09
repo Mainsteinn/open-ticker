@@ -55,7 +55,7 @@ async function renderStudio(kind, id, savedId) {
       </div>
       <div class="st-bar">
         <div class="ranges" role="group" aria-label="${t("chartRange")}">${STUDIO_RANGES.map(([k]) => `<button data-r="${k}" aria-pressed="${k === cfg.range}">${t("r." + k)}</button>`).join("")}</div>
-        <div class="seg st-type" role="group" aria-label="${t("cs.type")}">${["line", "area", "step"].map((k) => `<button data-t="${k}" aria-pressed="${cfg.type === k}">${t("cs." + k)}</button>`).join("")}</div>
+        <div class="seg st-type" role="group" aria-label="${t("cs.type")}">${["line", "area", "step", "candle"].map((k) => `<button data-t="${k}" aria-pressed="${cfg.type === k}">${t("cs." + k)}</button>`).join("")}</div>
         <label class="ov-t"><input type="checkbox" id="st-log" ${cfg.log ? "checked" : ""}> ${t("cs.log")}</label>
         <div class="seg st-tools" role="group" aria-label="${t("cs.tools")}">
           ${[["cursor", "cs.cursor"], ["hline", "cs.hline"], ["trend", "cs.trend"], ["erase", "cs.erase"]].map(([k, l]) => `<button data-tool="${k}" aria-pressed="${k === "cursor"}">${t(l)}</button>`).join("")}
@@ -221,6 +221,8 @@ async function renderStudio(kind, id, savedId) {
     const cmpLines = cfg.compare.map((c, k) => ({ label: cmpData.get(c.route)?.label || c.label, color: CMP_COLORS[k % CMP_COLORS.length], vals: tf(cmpData.get(c.route)?.vals || []) }));
     let lo = Infinity, hi = -Infinity;
     const scan = (arr) => { for (let i = i0; i <= i1; i++) { const v = arr[i]; if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } };
+    const candles = cfg.type === "candle" && !pctMode();
+    if (candles) { scan(d.prices.map((p) => (p.length >= 6 ? p[4] : p[1]))); scan(d.prices.map((p) => (p.length >= 6 ? p[5] : p[1]))); }
     scan(mainVals); ovLines.forEach((o) => o.lines.forEach(scan)); cmpLines.forEach((c) => scan(c.vals));
     if (!pctMode()) cfg.drawings.filter((g) => g.t === "hline").forEach((g) => { if (g.p > lo * 0.8 && g.p < hi * 1.25) { lo = Math.min(lo, g.p); hi = Math.max(hi, g.p); } });
     if (!isFinite(lo)) { lo = 0; hi = 1; }
@@ -278,7 +280,7 @@ async function renderStudio(kind, id, savedId) {
     });
     const trendUp = (mainVals[i1] ?? 0) >= (baseAt(mainVals) ?? 0);
     const mainColor = pctMode() ? accent : trendUp ? up : down;
-    if (cfg.type === "area") {
+    if (cfg.type === "area" || (cfg.type === "candle" && pctMode())) {
       const g = ctx.createLinearGradient(0, top, 0, bot);
       g.addColorStop(0, mainColor + "33"); g.addColorStop(1, mainColor + "00");
       ctx.fillStyle = g; ctx.beginPath();
@@ -288,7 +290,17 @@ async function renderStudio(kind, id, savedId) {
     }
     ovLines.forEach((o) => o.lines.forEach((ln, k) => path(ln, o.color, k ? 1 : 1.4)));
     cmpLines.forEach((c) => path(c.vals, c.color, 1.6));
-    path(mainVals, mainColor, 2, cfg.type === "step");
+    if (candles) {
+      const bw = Math.max(1, Math.min(12, ((W - 8) / (n + 1)) * 0.68));
+      for (let i = i0; i <= i1; i++) {
+        const p = d.prices[i], xx = x(i);
+        if (p.length < 6) { ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xx - bw / 2, y(p[1])); ctx.lineTo(xx + bw / 2, y(p[1])); ctx.stroke(); continue; }
+        const [, c, , o, h, l] = p, col = c >= o ? up : down;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(xx, y(h)); ctx.lineTo(xx, y(l)); ctx.stroke();
+        const top = y(Math.max(o, c)); ctx.fillRect(xx - bw / 2, top, bw, Math.max(1, Math.abs(y(o) - y(c))));
+      }
+    } else path(mainVals, mainColor, 2, cfg.type === "step");
 
     // drawings (stored as date + price, so they survive zooming)
     const idxOf = (dt) => { const i = dates.indexOf(dt); return i >= 0 ? i : dates.findIndex((x2) => x2 >= dt); };

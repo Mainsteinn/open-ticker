@@ -499,6 +499,13 @@ Object.assign(STR.de, {
   "ca.note": "Berichtstermine bereitgestellt von Alpha Vantage, Dividenden von Massive. Termine können sich ändern; bitte prüfen Sie die Angaben des Unternehmens.",
 });
 
+Object.assign(STR.en, { "iv.title": "Interval", "iv.15": "15m", "iv.60": "1h", "iv.240": "4h", "iv.D": "1D", "iv.W": "1W",
+  "iv.period": "Past {n} days", "iv.day": "Past 24 hours", "iv.noOhlc": "Candles appear once open, high and low prices are available for this period.", "cs.candle": "Candles" });
+Object.assign(STR.tr, { "iv.title": "Aralık", "iv.15": "15dk", "iv.60": "1s", "iv.240": "4s", "iv.D": "1G", "iv.W": "1H",
+  "iv.period": "Son {n} gün", "iv.day": "Son 24 saat", "iv.noOhlc": "Mumlar, bu dönem için açılış, en yüksek ve en düşük fiyatlar oluştuğunda gösterilir.", "cs.candle": "Mum" });
+Object.assign(STR.de, { "iv.title": "Intervall", "iv.15": "15 Min.", "iv.60": "1 Std.", "iv.240": "4 Std.", "iv.D": "1T", "iv.W": "1W",
+  "iv.period": "Letzte {n} Tage", "iv.day": "Letzte 24 Std.", "iv.noOhlc": "Kerzen werden angezeigt, sobald Eröffnungs-, Hoch- und Tiefkurse für diesen Zeitraum vorliegen.", "cs.candle": "Kerzen" });
+
 // Words that come from the data: commodity groups and labels, ETF sectors.
 const TERMS = {
   tr: {

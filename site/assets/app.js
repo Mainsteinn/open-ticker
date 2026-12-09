@@ -103,8 +103,14 @@ function logo(c, r) {
   const mono = esc((r.s || "?").replace(/[^A-Z0-9]/gi, "").slice(0, 1) || "?");
   if (!r.l) return `<span class="logo mono" data-t="${mono}" aria-hidden="true"></span>`;
   const src = c === "crypto" ? `logos/c/${r.l}` : `logos/s/${r.l}.webp`;
-  return `<span class="logo img" data-t="${mono}" aria-hidden="true"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.className='logo mono';this.remove()"></span>`;
+  return `<span class="logo img" data-t="${mono}" aria-hidden="true"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`;
 }
+
+// A logo that fails to load falls back to the letter badge (no inline handlers, for the CSP).
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.parentNode?.classList?.contains("logo")) { img.parentNode.className = "logo mono"; img.remove(); }
+}, true);
 
 const hrefOf = (cls, r) => cls === "crypto" ? `#/c/${r.id}` : r.spot ? `#/m/${r.id}` : `#/s/${r.s}`;
 const keyOf = (cls, r) => cls === "crypto" ? `c:${r.id}` : r.spot ? `m:${r.id}` : `s:${r.s}`;
@@ -442,6 +448,86 @@ function sliceRange(prices, r) {
 }
 
 // Draws a clean line chart with a soft fill. onScrub(point | null, first) follows the pointer.
+const fmtWhen = (v) => (typeof v === "number"
+  ? new Date(v).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  : fmtDate(v));
+
+// Candles: bars are [label, open, high, low, close].
+function drawCandles(el, bars, onScrub) {
+  if (bars.length < 2) { el.innerHTML = `<p class="empty">${t("noHistory")}</p>`; return; }
+  const W = el.clientWidth || 800, H = el.clientHeight || 320, pad = 14;
+  const lo = Math.min(...bars.map((b) => b[3])), hi = Math.max(...bars.map((b) => b[2])), span = hi - lo || hi * 0.01 || 1;
+  const step = W / bars.length, bw = Math.max(1, Math.min(14, step * 0.68));
+  const x = (i) => step * i + step / 2, y = (v) => pad + (1 - (v - lo) / span) * (H - pad * 2);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${t("chart")}">
+    ${bars.map((b, i) => { const up = b[4] >= b[1], top = y(Math.max(b[1], b[4])), h = Math.max(1, Math.abs(y(b[1]) - y(b[4])));
+      return `<g class="cdl ${up ? "up" : "down"}"><line x1="${x(i)}" x2="${x(i)}" y1="${y(b[2])}" y2="${y(b[3])}"/><rect x="${x(i) - bw / 2}" y="${top}" width="${bw}" height="${h}"/></g>`; }).join("")}
+    <line class="cursor" y1="0" y2="${H}" visibility="hidden"/></svg><div class="when" hidden></div>`;
+  const svg = el.querySelector("svg"), cur = svg.querySelector(".cursor"), when = el.querySelector(".when");
+  const pts = bars.map((b) => [b[0], b[4]]);
+  const move = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(bars.length - 1, Math.floor(((clientX - rect.left) / rect.width) * bars.length)));
+    cur.setAttribute("x1", x(i)); cur.setAttribute("x2", x(i)); cur.setAttribute("visibility", "visible");
+    const b = bars[i];
+    when.innerHTML = `${esc(fmtWhen(b[0]))} · <span class="muted">O</span> ${fmtPrice(b[1])} <span class="muted">H</span> ${fmtPrice(b[2])} <span class="muted">L</span> ${fmtPrice(b[3])} <span class="muted">C</span> ${fmtPrice(b[4])}`;
+    when.hidden = false;
+    when.style.left = Math.min(Math.max((x(i) / W) * rect.width - when.offsetWidth / 2, 0), rect.width - when.offsetWidth) + "px";
+    onScrub(pts[i], pts[0]);
+  };
+  const leave = () => { cur.setAttribute("visibility", "hidden"); when.hidden = true; onScrub(null, pts[0]); };
+  svg.addEventListener("pointermove", (e) => move(e.clientX));
+  svg.addEventListener("pointerdown", (e) => move(e.clientX));
+  svg.addEventListener("pointerleave", leave);
+  svg.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") leave(); });
+}
+
+// Daily rows [date, close, volume, open, high, low] -> candles, weekly when asked.
+function dailyBars(rows, weekly) {
+  const bars = rows.map((p) => (p.length >= 6 ? [p[0], p[3], p[4], p[5], p[1]] : null));
+  // Older days may lack open/high/low; show candles for the stretch that has them.
+  const ok = bars.filter(Boolean);
+  if (ok.length < (weekly ? 20 : 10)) return null;
+  if (!weekly) return ok;
+  const out = [];
+  for (const b of ok) {
+    const dt = new Date(b[0] + "T12:00:00Z"), monday = new Date(dt - ((dt.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    const last = out[out.length - 1];
+    if (last && last.wk === monday) { last[2] = Math.max(last[2], b[2]); last[3] = Math.min(last[3], b[3]); last[4] = b[4]; }
+    else { const nb = [monday, b[1], b[2], b[3], b[4]]; nb.wk = monday; out.push(nb); }
+  }
+  return out;
+}
+function weeklyLine(rows) {
+  const out = [];
+  for (const p of rows) {
+    const dt = new Date(p[0] + "T12:00:00Z"), monday = new Date(dt - ((dt.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    if (out.length && out[out.length - 1].wk === monday) out[out.length - 1][1] = p[1];
+    else { const n = [monday, p[1]]; n.wk = monday; out.push(n); }
+  }
+  return out;
+}
+// Intraday bars [ms, o, h, l, c] merged into larger ones; US bars are grouped per session.
+function mergeBars(bars, minutes, session) {
+  const out = [];
+  let key = null;
+  for (const b of bars) {
+    let k;
+    if (session) {
+      const day = new Date(b[0]).toISOString().slice(0, 10);
+      const first = out.dayStart && out.dayStart[0] === day ? out.dayStart[1] : (out.dayStart = [day, b[0]])[1];
+      k = day + ":" + Math.floor((b[0] - first) / (minutes * 60000));
+    } else k = b[0] - (b[0] % (minutes * 60000));
+    if (k === key) { const l = out[out.length - 1]; l[2] = Math.max(l[2], b[2]); l[3] = Math.min(l[3], b[3]); l[4] = b[4]; }
+    else { out.push([b[0], b[1], b[2], b[3], b[4]]); key = k; }
+  }
+  return out;
+}
+let INTRA = null;
+const loadIntraIndex = async () => (INTRA = INTRA || await getJSON("data/i/index.json").catch(() => ({})));
+const CHART_KEY = "openticker.chart";
+const chartPref = () => { try { return JSON.parse(localStorage.getItem(CHART_KEY)) || {}; } catch { return {}; } };
+
 function drawChart(el, pts, onScrub, overlays = []) {
   if (pts.length < 2) { el.innerHTML = `<p class="empty">${t("noHistory")}</p>`; return; }
   const W = el.clientWidth || 800, H = el.clientHeight || 320, pad = 14;
@@ -475,7 +561,7 @@ function drawChart(el, pts, onScrub, overlays = []) {
     const xx = x(i);
     cur.setAttribute("x1", xx); cur.setAttribute("x2", xx); cur.setAttribute("visibility", "visible");
     dot.setAttribute("cx", xx); dot.setAttribute("cy", y(pts[i][1])); dot.setAttribute("visibility", "visible");
-    when.textContent = fmtDate(pts[i][0]);
+    when.textContent = fmtWhen(pts[i][0]);
     when.hidden = false;
     when.style.left = Math.min(Math.max((xx / W) * rect.width - when.offsetWidth / 2, 0), rect.width - when.offsetWidth) + "px";
     onScrub(pts[i], pts[0]);
@@ -593,6 +679,8 @@ async function renderDetail(kind, id) {
   const unit = d.unit && d.type !== "index" ? ` <small class="muted">${esc(term(d.unit))}</small>` : "";
   document.title = `${d.symbol} ${cur}${fmtPrice(d.last)} · ${d.name} · Open Ticker`;
   let range = 366;
+  const intraIdx = await loadIntraIndex();
+  const hasIntra = kind === "c" ? (intraIdx.crypto || []).includes(id) : kind === "s" && (intraIdx.us || []).includes(d.symbol);
   const typeLabel = d.type === "etf" && commodityFund ? t("type.fund") : d.type ? t("type." + d.type) : "";
 
   app.innerHTML = `
@@ -610,6 +698,13 @@ async function renderDetail(kind, id) {
           <div class="delta num" id="delta"></div>
           <div class="chart" id="chart"></div>
           <div class="chart-foot">
+            <div class="seg ivs" role="group" aria-label="${t("iv.title")}">
+              ${["15", "60", "240"].filter(() => hasIntra).map((k) => `<button type="button" data-iv="${k}">${t("iv." + k)}</button>`).join("")}
+              <button type="button" data-iv="D">${t("iv.D")}</button><button type="button" data-iv="W">${t("iv.W")}</button>
+            </div>
+            <div class="seg ctype" role="group" aria-label="${t("cs.type")}">
+              <button type="button" data-ct="line">${t("cs.line")}</button><button type="button" data-ct="candle">${t("cs.candle")}</button>
+            </div>
             <div class="ranges" role="group" aria-label="${t("chartRange")}">
               ${RANGES.map(([k, v]) => `<button data-r="${k}" aria-pressed="${v === range}">${t("r." + k)}</button>`).join("")}
             </div>
@@ -649,20 +744,66 @@ async function renderDetail(kind, id) {
   const closes = d.prices.map((p) => p[1]);
   const MA = { 50: sma(closes, 50), 200: sma(closes, 200) };
   const shownOv = new Set();
-  const draw = () => {
-    const pts = sliceRange(d.prices, range);
-    const off = d.prices.length - pts.length;
-    const overlays = [...shownOv].map((n) => ({ cls: "ma" + n, vals: MA[n].slice(off) }));
-    document.body.dataset.trend = pts.length > 1 && pts[pts.length - 1][1] < pts[0][1] ? "down" : "up";
-    if (pts.length > 1) showDelta(pts[pts.length - 1], pts[0], label());
-    drawChart(chartEl, pts, (p, first) => {
-      if (p) { big.innerHTML = `${cur}${fmtPrice(p[1])}${unit}`; showDelta(p, first, fmtDate(p[0])); }
-      else { big.innerHTML = `${cur}${fmtPrice(d.last)}${unit}`; showDelta(pts[pts.length - 1], first, label()); }
-    }, overlays);
+  const pref = chartPref();
+  let iv = pref.iv && (pref.iv === "D" || pref.iv === "W" || hasIntra) ? pref.iv : "D";
+  let ctype = pref.type === "candle" ? "candle" : "line";
+  let intra = null;
+  const loadIntra = async () => {
+    if (intra || !hasIntra) return intra;
+    try { intra = await getJSON(`data/i/${encodeURIComponent(kind === "c" ? id : d.symbol)}.json`); } catch { intra = {}; }
+    return intra;
   };
+  const intraBars = () => {
+    if (!intra) return [];
+    if (intra.bars) { const b = intra.bars.map((x) => x.slice(0, 5)); return iv === "15" ? b : mergeBars(b, +iv, true); }
+    if (iv === "15") return intra.m15 || [];
+    return iv === "60" ? intra.h1 || [] : mergeBars(intra.h1 || [], 240, false);
+  };
+  const ivLabel = () => (iv === "D" || iv === "W" ? label() : (iv === "15" && kind === "c" ? t("iv.day") : t("iv.period", { n: 14 })));
+  const sync = () => {
+    app.querySelectorAll(".ivs button").forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.iv === iv)));
+    app.querySelectorAll(".ctype button").forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.ct === ctype)));
+    app.querySelector(".chart-foot .ranges").hidden = !(iv === "D" || iv === "W");
+    app.querySelector(".ovs").hidden = !(iv === "D" && ctype === "line");
+  };
+  const draw = async () => {
+    sync();
+    let pts, bars = null, overlays = [];
+    if (iv === "D" || iv === "W") {
+      const rows = sliceRange(d.prices, range);
+      if (iv === "D") {
+        pts = rows;
+        const off = d.prices.length - rows.length;
+        overlays = [...shownOv].map((n) => ({ cls: "ma" + n, vals: MA[n].slice(off) }));
+      } else pts = weeklyLine(rows);
+      if (ctype === "candle") bars = dailyBars(rows, iv === "W");
+    } else {
+      await loadIntra();
+      bars = intraBars();
+      pts = bars.map((b) => [b[0], b[4]]);
+      if (ctype === "line") bars = null;
+    }
+    chartEl.classList.toggle("no-ohlc", ctype === "candle" && !bars);
+    document.body.dataset.trend = pts.length > 1 && pts[pts.length - 1][1] < pts[0][1] ? "down" : "up";
+    if (pts.length > 1) showDelta(pts[pts.length - 1], pts[0], ivLabel());
+    const scrub = (p, first) => {
+      if (p) { big.innerHTML = `${cur}${fmtPrice(p[1])}${unit}`; showDelta(p, first, fmtWhen(p[0])); }
+      else { big.innerHTML = `${cur}${fmtPrice(d.last)}${unit}`; showDelta(pts[pts.length - 1], first, ivLabel()); }
+    };
+    if (bars) drawCandles(chartEl, bars, scrub);
+    else drawChart(chartEl, pts, scrub, overlays);
+    if (ctype === "candle" && !bars) chartEl.insertAdjacentHTML("beforeend", `<p class="chart-msg">${t("iv.noOhlc")}</p>`);
+  };
+  const savePref = () => { try { localStorage.setItem(CHART_KEY, JSON.stringify({ iv, type: ctype })); } catch { /* private mode */ } };
+  app.querySelectorAll(".ivs button").forEach((b) => b.addEventListener("click", () => {
+    iv = b.dataset.iv;
+    if (iv === "W" && typeof range === "number" && range < 366) { range = 731; app.querySelectorAll(".chart-foot .ranges button").forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.r === "2Y"))); }
+    savePref(); draw();
+  }));
+  app.querySelectorAll(".ctype button").forEach((b) => b.addEventListener("click", () => { ctype = b.dataset.ct; savePref(); draw(); }));
   draw();
-  app.querySelectorAll(".ranges button").forEach((b) => b.addEventListener("click", () => {
-    app.querySelectorAll(".ranges button").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  app.querySelectorAll(".chart-foot .ranges button").forEach((b) => b.addEventListener("click", () => {
+    app.querySelectorAll(".chart-foot .ranges button").forEach((o) => o.setAttribute("aria-pressed", o === b));
     range = Object.fromEntries(RANGES)[b.dataset.r];
     draw();
   }));

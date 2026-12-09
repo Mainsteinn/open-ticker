@@ -18,6 +18,7 @@ Output (under --out, default site/data):
   index.json            one row per stock for search, movers and the watchlist
   t/<SYMBOL>.json       prices for one stock
   calendar.json         upcoming earnings (Alpha Vantage) and dividends (Massive)
+  i/<SYMBOL or id>.json intraday bars for the most traded instruments; i/index.json lists them
   days/index.json       trading days we hold, and dates known to be holidays
   days/<DATE>.json      closes and volumes of every Nasdaq stock on that day
 
@@ -39,6 +40,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 BOT_UA = "OpenTicker/1.0 (+https://github.com/Mainsteinn/open-ticker)"
 
@@ -51,10 +53,14 @@ MASSIVE_HOSTS = ["https://api.massive.com", "https://api.polygon.io"]
 GROUPED_PATH = "/v2/aggs/grouped/locale/us/market/stocks/{day}?adjusted=true&apiKey={key}"
 
 MAX_DAYS = 504             # about two years of trading days, the free plan's history
+OHLC_BACKFILL_DAYS = 730   # how far back open, high and low are fetched again
 MAX_NEW_DAYS = 50          # price days fetched per run; the free plan allows 5 calls a minute
 COMPLETE_MARKER = "SPY"    # a day file without this ETF predates ETF coverage and is fetched again
 CRYPTO_COUNT = 100         # top coins by market cap
 HOLDINGS_PER_RUN = 21      # Alpha Vantage's free plan allows 25 requests a day; 2 go to gold and silver, 1 to earnings
+INTRADAY_US = 60           # most traded stocks and ETFs that get 15-minute bars
+INTRADAY_COINS = 20        # largest coins that get intraday bars
+INTRADAY_DAYS = 14         # calendar days of intraday history
 CALENDAR_DAYS = 60         # earnings and dividend dates shown ahead
 DIVIDEND_PAGES = 6         # pages of 1,000 dividends from Massive, at most
 NEWS_DAYS = 7              # news window shown on stock and ETF pages
@@ -215,7 +221,7 @@ def weekdays_back(n, today):
 
 
 def grouped_daily(day, key):
-    """All US stock closes for one day as {ticker: [close, volume]}; {} on a holiday."""
+    """All US stocks for one day as {ticker: [close, volume, open, high, low]}; {} on a holiday."""
     for host in MASSIVE_HOSTS:
         data = fetch_json(host + GROUPED_PATH.format(day=day, key=key), BOT_UA, limiter=MASSIVE_LIMIT)
         if data is None:
@@ -223,7 +229,7 @@ def grouped_daily(day, key):
         if data.get("status") not in ("OK", "DELAYED"):
             note_error(host + "/grouped", data.get("error") or data.get("message") or data.get("status"))
             return None
-        return {r["T"]: [r["c"], int(r.get("v") or 0)] for r in data.get("results") or []}
+        return {r["T"]: [r["c"], int(r.get("v") or 0), r.get("o"), r.get("h"), r.get("l")] for r in data.get("results") or []}
     return None
 
 
@@ -257,12 +263,19 @@ def update_days(out_dir, site_urls, key, symbols, today):
         missing = [d for d in wanted if d not in days and d not in holidays]
         # Days saved before ETFs were covered are fetched again, newest first.
         missing += [d for d in wanted if d in days and COMPLETE_MARKER not in days[d]]
+        # Days saved before open, high and low were kept are fetched again, newest first,
+        # within the history the plan serves (older days are refused and stay close-only).
+        oldest_ok = (today - timedelta(days=OHLC_BACKFILL_DAYS)).isoformat()
+        missing += [d for d in sorted(days, reverse=True) if d >= oldest_ok and d not in missing
+                    and len(days[d].get(COMPLETE_MARKER) or []) < 5]
         missing = missing[:MAX_NEW_DAYS]
         print(f"Fetching {len(missing)} price days from Massive (about {len(missing) * 12 // 60 + 1} min)")
         for d in missing:  # newest first, so the latest close always lands
             res = grouped_daily(d, key)
             if res is None:
                 print(f"  {d}: not available yet or refused")
+                if d in days:
+                    days[d][COMPLETE_MARKER] = (days[d].get(COMPLETE_MARKER) or [0, 0])[:2] + [None, None, None]
             elif not res:
                 holidays.add(d)
             else:
@@ -648,6 +661,116 @@ def tech(closes, per_year=252):
     return out
 
 
+# ---------------------------------------------------------------- intraday bars
+
+NY = ZoneInfo("America/New_York")
+
+
+def bucket(points, minutes):
+    """[[ms, price], ...] -> [[ms, open, high, low, close], ...] in buckets of `minutes`."""
+    out, size = {}, minutes * 60000
+    for ms, v in points:
+        if v is None:
+            continue
+        k = ms - ms % size
+        b = out.get(k)
+        if b is None:
+            out[k] = [k, v, v, v, v]
+        else:
+            b[2] = max(b[2], v); b[3] = min(b[3], v); b[4] = v
+    return [[k, *(d_round(x) for x in b[1:])] for k, b in sorted(out.items())]
+
+
+def build_intraday(out_dir, massive_key, cg_key, us_rows, coins, today):
+    """15-minute bars of the regular session for the most traded US stocks and ETFs (Massive),
+    and 15-minute and hourly bars for the largest coins (CoinGecko), over INTRADAY_DAYS."""
+    done = {"us": [], "crypto": []}
+    start = (today - timedelta(days=INTRADAY_DAYS)).isoformat()
+    if massive_key:
+        top = sorted((r for r in us_rows if r["p"]), key=lambda r: -(r["p"] * (r["v"] or 0)))[:INTRADAY_US]
+        print(f"Fetching 15-minute bars for {len(top)} stocks and ETFs (about {len(top) * 12 // 60 + 1} min)")
+        refused = 0
+        for r in top:
+            sym = r["s"]
+            data = None
+            for host in MASSIVE_HOSTS:
+                data = fetch_json(f"{host}/v2/aggs/ticker/{sym}/range/15/minute/{start}/{today.isoformat()}"
+                                  f"?adjusted=true&sort=asc&limit=50000&apiKey={massive_key}", BOT_UA, limiter=MASSIVE_LIMIT)
+                if data is not None:
+                    break
+            res = (data or {}).get("results")
+            if not res:
+                refused += 1
+                if refused >= 3 and not done["us"]:
+                    print("warning: intraday bars are not available on this plan, skipped", file=sys.stderr)
+                    break
+                continue
+            bars = []
+            for b in res:
+                t = datetime.fromtimestamp(b["t"] / 1000, tz=NY)
+                if (9, 30) <= (t.hour, t.minute) < (16, 0) and t.weekday() < 5:
+                    bars.append([b["t"], b["o"], b["h"], b["l"], b["c"], int(b.get("v") or 0)])
+            if bars:
+                write_json(os.path.join(out_dir, "i", f"{sym}.json"), {"symbol": sym, "iv": 15, "tz": "America/New_York", "bars": bars})
+                done["us"].append(sym)
+    if cg_key and coins:
+        print(f"Fetching intraday prices for {min(INTRADAY_COINS, len(coins))} coins")
+        for c in coins[:INTRADAY_COINS]:
+            short = coingecko(f"/coins/{c['id']}/market_chart?vs_currency=usd&days=1", cg_key) or {}
+            hourly = coingecko(f"/coins/{c['id']}/market_chart?vs_currency=usd&days={INTRADAY_DAYS}", cg_key) or {}
+            m15, h1 = bucket(short.get("prices") or [], 15), bucket(hourly.get("prices") or [], 60)
+            if m15 or h1:
+                write_json(os.path.join(out_dir, "i", f"{c['id']}.json"), {"symbol": c["s"], "id": c["id"], "m15": m15, "h1": h1})
+                done["crypto"].append(c["id"])
+    write_json(os.path.join(out_dir, "i", "index.json"), {
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **done})
+    print(f"Intraday bars for {len(done['us'])} stocks and ETFs and {len(done['crypto'])} coins")
+
+
+# ---------------------------------------------------------------- overview summary
+
+SECTOR_ETFS = ["XLK", "XLF", "XLV", "XLY", "XLC", "XLI", "XLP", "XLE", "XLU", "XLRE", "XLB"]
+
+
+def period_change(r, period, crypto=False):
+    """Same rule as the site: the day's change, or the change over the last 5/21 (crypto 7/29) closes."""
+    if period == "1D":
+        return r.get("c")
+    k = r.get("k") or []
+    if len(k) < 2:
+        return None
+    back = (7 if crypto else 5) if period == "1W" else (len(k) - 1 if crypto else 21)
+    start = k[max(0, len(k) - 1 - back)]
+    return k[-1] / start - 1 if start else None
+
+
+def build_overview(out_dir, stocks, etfs, crypto, commodities, indices):
+    """A small file with everything the Overview tab shows, so the landing page
+    does not need the full lists."""
+    trim = lambda r: {k: r[k] for k in ("s", "n", "p", "c", "v", "k", "l", "m", "id", "g", "u", "spot") if k in r}
+    dv = lambda r: (r.get("p") or 0) * (r.get("v") or 0)
+    liquid = [r for r in stocks if r.get("p") and r["p"] >= 2]
+    movers, breadth = {}, {}
+    for per in ("1D", "1W", "1M"):
+        ch = [(r, period_change(r, per)) for r in liquid if dv(r) >= 5e6]
+        ch = [(r, v) for r, v in ch if v is not None]
+        movers[per] = {"up": [trim(r) for r, _ in sorted(ch, key=lambda x: -x[1])[:5]],
+                       "down": [trim(r) for r, _ in sorted(ch, key=lambda x: x[1])[:5]]}
+        for name, rows in (("stocks", stocks), ("etfs", etfs), ("crypto", crypto)):
+            vals = [period_change(r, per, name == "crypto") for r in rows]
+            vals = [v for v in vals if v is not None]
+            breadth.setdefault(name, {})[per] = [sum(v > 0 for v in vals), sum(v < 0 for v in vals)]
+    by_sym = {r["s"]: r for r in etfs}
+    write_json(os.path.join(out_dir, "overview.json"), {
+        "sectors": [trim(by_sym[s]) for s in SECTOR_ETFS if s in by_sym],
+        "big": [trim(r) for r in sorted(liquid, key=lambda r: -dv(r))[:40]],
+        "coins": [trim(r) for r in crypto if r.get("m")][:24],
+        "commodities": [trim(r) for r in commodities],
+        "indices": [trim(r) for r in indices],
+        "movers": movers, "breadth": breadth,
+    })
+
+
 # ---------------------------------------------------------------- calendar
 
 def build_calendar(out_dir, site_url, av_key, massive_key, symbols, today):
@@ -706,9 +829,14 @@ def build_calendar(out_dir, site_url, av_key, massive_key, symbols, today):
 
 # ---------------------------------------------------------------- US tickers
 
+def ohlc_tail(v):
+    return v[2:5] if len(v) >= 5 and None not in v[2:5] else []
+
+
 def build_ticker(item, kind, days, out_dir, extra=None):
     sym = item["symbol"]
-    prices = [[d, days[d][sym][0], days[d][sym][1]] for d in sorted(days) if sym in days[d]]
+    # [date, close, volume] plus open, high and low where the day file has them
+    prices = [[d, *days[d][sym][:2], *ohlc_tail(days[d][sym])] for d in sorted(days) if sym in days[d]]
     last = prices[-1][1] if prices else None
     prev = prices[-2][1] if len(prices) > 1 else None
     year = [p[1] for p in prices[-252:]]
@@ -786,12 +914,15 @@ def main():
     build_news(args.out, env("MASSIVE_API_KEY"), [r["s"] for r in stock_rows + etf_rows], today)
     build_calendar(args.out, site_url, env("ALPHAVANTAGE_API_KEY"), env("MASSIVE_API_KEY"),
                    [r["s"] for r in stock_rows + etf_rows], today)
+    build_intraday(args.out, env("MASSIVE_API_KEY"), env("COINGECKO_API_KEY"), stock_rows + etf_rows,
+                   [{"id": r["id"], "s": r["s"]} for r in crypto_rows], today)
 
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     lists = {"stocks": stock_rows, "etfs": etf_rows, "crypto": crypto_rows, "commodities": commodity_rows,
              "indices": index_rows}
     for name, rows in lists.items():
         write_json(os.path.join(args.out, "list", f"{name}.json"), {"generated": generated, "rows": rows})
+    build_overview(args.out, stock_rows, etf_rows, crypto_rows, commodity_rows, index_rows)
     write_json(os.path.join(args.out, "index.json"), {
         "generated": generated,
         "asOf": max(days) if days else None,

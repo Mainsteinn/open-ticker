@@ -2,9 +2,9 @@
 // Offline support for the installable app. The page shell is served from the
 // network when possible and from the cache otherwise; data files always try
 // the network first, logos are cached on first use.
-const VERSION = "ot-2026-12-09b";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "assets/style.css", "assets/i18n.js", "assets/legal.js",
-  "assets/chart.js", "assets/market.js", "assets/tools.js", "assets/app.js", "icons/icon-192.png"];
+const VERSION = "ot-__V__";
+const SHELL = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/logo.svg",
+  ...["style.css", "i18n.js", "legal.js", "chart.js", "market.js", "tools.js", "app.js"].map((f) => `assets/${f}?v=__V__`)];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

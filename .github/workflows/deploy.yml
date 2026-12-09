@@ -24,9 +24,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
 
@@ -44,7 +46,27 @@ jobs:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-        run: python scripts/build_data.py --out site/data --logos "$RUNNER_TEMP/logos/package/dist/webp" --limit "${{ github.event.inputs.limit || '0' }}"
+          LIMIT: ${{ github.event.inputs.limit || '0' }}
+        run: |
+          case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a number"; exit 1;; esac
+          python scripts/build_data.py --out site/data --logos "$RUNNER_TEMP/logos/package/dist/webp" --limit "$LIMIT"
+
+      - name: Check that no API key ended up in the site
+        env:
+          K1: ${{ secrets.MASSIVE_API_KEY }}
+          K2: ${{ secrets.COINGECKO_API_KEY }}
+          K3: ${{ secrets.FRED_API_KEY }}
+          K4: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          K5: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          for v in "$K1" "$K2" "$K3" "$K4" "$K5"; do
+            if [ -n "$v" ] && grep -rqF -- "$v" site; then echo "An API key was found in site/, deployment stopped"; exit 1; fi
+          done
+
+      - name: Stamp asset versions
+        run: |
+          v="${GITHUB_SHA:0:10}"
+          sed -i "s/__V__/$v/g" site/index.html site/sw.js
 
       - name: Deploy to Cloudflare Pages
         env:
