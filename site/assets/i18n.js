@@ -34,7 +34,7 @@ const STR = {
     "lastPrice": "Last price", "dayChange": "Day change", "change24": "24h change", "range52": "52-week range",
     "type.stock": "Stock", "type.etf": "ETF", "type.fund": "Commodity fund", "type.crypto": "Crypto", "type.spot": "Spot commodity",
     "updated": "Data updated {d}",
-    "h.indices": "Major US indices",
+    "h.indices": "US indices",
     "h.spot": "Spot prices",
     "h.crypto": "Crypto market",
     "h.funds": "Commodity funds",
@@ -139,7 +139,7 @@ const STR = {
     "lastPrice": "Son fiyat", "dayChange": "Günlük değişim", "change24": "24 saatlik değişim", "range52": "52 haftalık aralık",
     "type.stock": "Hisse", "type.etf": "ETF", "type.fund": "Emtia fonu", "type.crypto": "Kripto", "type.spot": "Spot emtia",
     "updated": "Veri güncellendi: {d}",
-    "h.indices": "ABD'nin ana endeksleri",
+    "h.indices": "ABD endeksleri",
     "h.spot": "Spot fiyatlar",
     "h.crypto": "Kripto piyasası",
     "h.funds": "Emtia fonları",
@@ -244,7 +244,7 @@ const STR = {
     "lastPrice": "Letzter Kurs", "dayChange": "Tagesänderung", "change24": "24h-Änderung", "range52": "52-Wochen-Spanne",
     "type.stock": "Aktie", "type.etf": "ETF", "type.fund": "Rohstofffonds", "type.crypto": "Krypto", "type.spot": "Spot-Rohstoff",
     "updated": "Daten aktualisiert: {d}",
-    "h.indices": "Wichtige US-Indizes",
+    "h.indices": "US-Indizes",
     "h.spot": "Spotpreise",
     "h.crypto": "Kryptomarkt",
     "h.funds": "Rohstofffonds",
@@ -375,6 +375,34 @@ Object.assign(STR.de, {
   "cs.panes": "Untere Bereiche", "cs.compare": "Vergleichen", "cs.compareWith": "Symbol zum Vergleich hinzufügen", "cs.remove": "Entfernen", "cs.none": "Keine Indikatoren",
   "cs.saved": "Gespeicherte Charts", "cs.noSaved": "Noch keine gespeicherten Charts. Charts werden ausschließlich in diesem Browser gespeichert.",
   "cs.help": "Ziehen Sie zum Verschieben, zoomen Sie mit dem Mausrad und doppelklicken Sie zum Zurücksetzen. Trendlinien werden mit zwei Klicks gezeichnet. Bei einem Vergleich werden Kurse als prozentuale Veränderung dargestellt und Zeichnungen ausgeblendet.",
+});
+
+Object.assign(STR.en, {
+  "list.stocks": "All stocks", "list.etfs": "All ETFs", "list.crypto": "All cryptocurrencies", "list.commodities": "All commodity funds",
+  "lf.search": "Search by symbol or name", "lf.filters": "Filters", "lf.presets": "Quick filters", "lf.min": "Min", "lf.max": "Max",
+  "lf.p.all": "All", "lf.p.gainers": "Gainers", "lf.p.losers": "Losers", "lf.p.big": "Moves over 5%", "lf.p.active": "Most active",
+  "lf.p.trendUp": "30-day uptrend", "lf.p.trendDown": "30-day downtrend",
+  "lf.day": "Day change", "lf.month": "30-day change", "lf.minVol": "Min. dollar volume", "lf.minCap": "Min. market cap",
+  "lf.issuer": "Issuer", "lf.group": "Group", "lf.trend": "Price vs. 30-day average", "lf.above": "Above", "lf.below": "Below",
+  "lf.any": "Any", "lf.watch": "Watchlist only", "lf.reset": "Reset filters", "lf.results": "{n} results", "lf.none": "No instruments match the selected filters.",
+});
+Object.assign(STR.tr, {
+  "list.stocks": "Tüm hisseler", "list.etfs": "Tüm ETF'ler", "list.crypto": "Tüm kripto paralar", "list.commodities": "Tüm emtia fonları",
+  "lf.search": "Sembol veya ad ile arayın", "lf.filters": "Filtreler", "lf.presets": "Hızlı filtreler", "lf.min": "En az", "lf.max": "En çok",
+  "lf.p.all": "Tümü", "lf.p.gainers": "Yükselenler", "lf.p.losers": "Düşenler", "lf.p.big": "%5 üzeri hareket", "lf.p.active": "En aktif",
+  "lf.p.trendUp": "30 günlük yükseliş", "lf.p.trendDown": "30 günlük düşüş",
+  "lf.day": "Günlük değişim", "lf.month": "30 günlük değişim", "lf.minVol": "Asgari işlem hacmi", "lf.minCap": "Asgari piyasa değeri",
+  "lf.issuer": "İhraççı", "lf.group": "Grup", "lf.trend": "Fiyat / 30 günlük ortalama", "lf.above": "Üzerinde", "lf.below": "Altında",
+  "lf.any": "Tümü", "lf.watch": "Yalnızca izleme listesi", "lf.reset": "Filtreleri sıfırla", "lf.results": "{n} sonuç", "lf.none": "Seçilen filtrelere uyan enstrüman bulunmamaktadır.",
+});
+Object.assign(STR.de, {
+  "list.stocks": "Alle Aktien", "list.etfs": "Alle ETFs", "list.crypto": "Alle Kryptowährungen", "list.commodities": "Alle Rohstofffonds",
+  "lf.search": "Nach Symbol oder Name suchen", "lf.filters": "Filter", "lf.presets": "Schnellfilter", "lf.min": "Min.", "lf.max": "Max.",
+  "lf.p.all": "Alle", "lf.p.gainers": "Gewinner", "lf.p.losers": "Verlierer", "lf.p.big": "Bewegung über 5 %", "lf.p.active": "Meistgehandelt",
+  "lf.p.trendUp": "30-Tage-Aufwärtstrend", "lf.p.trendDown": "30-Tage-Abwärtstrend",
+  "lf.day": "Tagesänderung", "lf.month": "30-Tage-Änderung", "lf.minVol": "Mindesthandelsvolumen", "lf.minCap": "Mindestmarktkapitalisierung",
+  "lf.issuer": "Emittent", "lf.group": "Gruppe", "lf.trend": "Kurs ggü. 30-Tage-Durchschnitt", "lf.above": "Darüber", "lf.below": "Darunter",
+  "lf.any": "Alle", "lf.watch": "Nur Beobachtungsliste", "lf.reset": "Filter zurücksetzen", "lf.results": "{n} Ergebnisse", "lf.none": "Keine Werte entsprechen den gewählten Filtern.",
 });
 
 // Words that come from the data: commodity groups and labels, ETF sectors.

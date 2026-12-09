@@ -256,17 +256,15 @@ async function renderOverview(c) {
 
   const funds = c === "commodities" ? rows.filter((r) => !r.spot) : rows;
   const groups = c === "commodities" ? [...new Set(funds.map((r) => r.g))] : null;
-  const eyebrow = `${meta.label}${asOf && c !== "crypto" ? ` · ${t("closeOf", { d: asOf })}` : ""}`;
+  const eyebrow = asOf && c !== "crypto" ? t("closeOf", { d: asOf }) : "";
   let hero;
   if (c === "stocks") {
     const ix = await loadList("indices");
-    hero = `<section class="hero hero-q"><div><p class="eyebrow">${eyebrow}</p><h1>${t("h.indices")}</h1>
-      <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}</p></div>
+    hero = `<section class="hero hero-q">${heroHead(t("h.indices"), eyebrow)}
       ${ix.length ? qcards("indices", ix) : `<p class="muted">${t("notBuilt")}</p>`}</section>`;
   } else if (c === "commodities") {
     const spot = rows.filter((r) => r.spot);
-    hero = `<section class="hero hero-q"><div><p class="eyebrow">${eyebrow}</p><h1>${t("h.spot")}</h1>
-      <p class="muted">${t("heroText", { n: fmtInt(rows.length), noun: meta.noun })}</p></div>
+    hero = `<section class="hero hero-q">${heroHead(t("h.spot"), eyebrow)}
       ${spot.length ? qcards(c, spot) : `<p class="muted">${t("notBuilt")}</p>`}</section>`;
   } else if (c === "crypto") {
     const mk = await getJSON("data/crypto_market.json").catch(() => null);
@@ -290,13 +288,16 @@ async function renderOverview(c) {
   app.innerHTML = `${hero}
     <div class="cols">
       <div>
-        ${groups ? `<h2 class="sec">${t("h.funds")}</h2>` + groups.map((g) => `<section class="block"><h2>${esc(term(g))}</h2>${tiles(c, funds.filter((r) => r.g === g))}</section>`).join("") : `
+        ${groups ? groups.map((g) => `<section class="block"><h2>${esc(term(g))}</h2>${tiles(c, funds.filter((r) => r.g === g))}</section>`).join("") : `
         <section class="block"><h2>${t("gainers")}</h2>${tiles(c, gainers)}</section>
-        <section class="block"><h2>${t("losers")}</h2>${tiles(c, losers)}</section>
+        <section class="block"><h2>${t("losers")}</h2>${tiles(c, losers)}</section>`}
         <section class="block">
-          <div class="block-head"><h2>${t("all", { x: meta.label })}</h2><input id="filter" type="search" placeholder="${t("filter")}" aria-label="${t("filter")}"></div>
+          <div class="block-head lf-head"><h2>${t("list." + c)} <span class="count num" id="count"></span></h2>
+            <div class="lf-tools"><input id="filter" type="search" placeholder="${t("lf.search")}" aria-label="${t("lf.search")}">
+            <button type="button" class="lf-btn" id="lf-toggle" aria-expanded="false" aria-controls="lf">${t("lf.filters")} <span class="lf-badge" hidden></span></button></div></div>
+          <div class="lf" id="lf" hidden></div>
           <div id="table"></div>
-        </section>`}
+        </section>
       </div>
       <aside class="side">
         <section class="card"><h2>${t("watchlist")}</h2>${rowsHtml(watch, t("watchEmpty"))}</section>
@@ -304,39 +305,128 @@ async function renderOverview(c) {
     </div>`;
 
   app.querySelectorAll("[data-mini]").forEach(drawMini);
-  if (groups) return;
-  // Full list: sortable by column, filterable, shown a page at a time.
-  let sortKey = c === "crypto" ? "m" : "dv", dir = -1, shown = PAGE, filter = "";
-  const cols = [["s", t("col.name")], ["p", t("col.price")], ["c", t("col.day")], [c === "crypto" ? "m" : "dv", c === "crypto" ? t("col.mcap") : t("col.dvol")]];
-  const table = document.getElementById("table");
+  listView(c, groups ? funds : rows, dv);
+}
+
+// ------------------------------------------------------------ filterable list
+
+const ISSUERS = { BLK: "iShares", STT: "SPDR", IVZ: "Invesco", SCHW: "Schwab", JPM: "JPMorgan", BEN: "Franklin", WT: "WisdomTree",
+  GS: "Goldman Sachs", MS: "Morgan Stanley", PFG: "Principal", MFC: "John Hancock", AMP: "Columbia", VRTS: "Virtus", VCTR: "VictoryShares",
+  FHI: "Federated Hermes", TROW: "T. Rowe Price", SII: "Sprott", CNS: "Cohen & Steers" };
+const LFILT = {};
+const LSORT = {};
+const ch30 = (r) => (r.k && r.k.length > 1 && r.k[0] ? r.k[r.k.length - 1] / r.k[0] - 1 : null);
+const trend30 = (r) => { const k = r.k || []; if (k.length < 10) return null; const m = k.reduce((s, v) => s + v, 0) / k.length; return k[k.length - 1] >= m ? 1 : -1; };
+const SIZE_STEPS = [0, 1e6, 1e7, 1e8, 1e9, 1e10];
+
+function lfDefaults() { return { q: "", pmin: "", pmax: "", dmin: "", dmax: "", mmin: "", mmax: "", size: 0, issuer: "", trend: "", watch: false, preset: "all" }; }
+
+function listView(c, rows, dv) {
+  const F = LFILT[c] = LFILT[c] || lfDefaults();
+  const S = LSORT[c] = LSORT[c] || { key: c === "crypto" ? "m" : "dv", dir: -1 };
+  let shown = PAGE;
+  const sizeKey = c === "crypto" ? "m" : "dv";
+  const sizeOf = (r) => (c === "crypto" ? r.m : dv(r));
+  const issuers = c === "etfs" ? [...new Set(rows.map((r) => r.l).filter((l) => ISSUERS[l]))].sort((x, y) => ISSUERS[x].localeCompare(ISSUERS[y])) : [];
+  const groups = c === "commodities" ? [...new Set(rows.map((r) => r.g).filter(Boolean))] : [];
+  const cols = [["s", t("col.name")], ["p", t("col.price")], ["c", t("col.day")], ["k30", t("col.30d")], [sizeKey, c === "crypto" ? t("col.mcap") : t("col.dvol")]];
+  const table = document.getElementById("table"), box = document.getElementById("lf"), toggle = document.getElementById("lf-toggle");
+  const num = (v) => (v === "" || v == null || isNaN(+v) ? null : +v);
+  const PRESETS = ["all", "gainers", "losers", "big", "active", "trendUp", "trendDown"];
+  const presetOk = (r) => {
+    switch (F.preset) {
+      case "gainers": return r.c > 0;
+      case "losers": return r.c < 0;
+      case "big": return r.c != null && Math.abs(r.c) >= 0.05;
+      case "active": return (sizeOf(r) || 0) >= (c === "crypto" ? 1e9 : 1e8);
+      case "trendUp": return trend30(r) === 1 && (ch30(r) ?? 0) > 0;
+      case "trendDown": return trend30(r) === -1 && (ch30(r) ?? 0) < 0;
+      default: return true;
+    }
+  };
+  const activeCount = () => ["pmin", "pmax", "dmin", "dmax", "mmin", "mmax", "issuer", "trend"].filter((k) => F[k] !== "").length + (F.size ? 1 : 0) + (F.watch ? 1 : 0) + (F.preset !== "all" ? 1 : 0);
+  const match = (r) => {
+    const q = F.q.trim().toUpperCase();
+    if (q && !(r.s.includes(q) || (r.n || "").toUpperCase().includes(q))) return false;
+    const rng = (v, lo, hi, k = 1) => { lo = num(lo); hi = num(hi); if (lo == null && hi == null) return true; if (v == null) return false; return (lo == null || v >= lo / k) && (hi == null || v <= hi / k); };
+    if (!rng(r.p, F.pmin, F.pmax)) return false;
+    if (!rng(r.c, F.dmin, F.dmax, 100)) return false;
+    if (!rng(ch30(r), F.mmin, F.mmax, 100)) return false;
+    if (F.size && (sizeOf(r) || 0) < SIZE_STEPS[F.size]) return false;
+    if (F.issuer && (c === "etfs" ? r.l !== F.issuer : r.g !== F.issuer)) return false;
+    if (F.trend && trend30(r) !== (F.trend === "up" ? 1 : -1)) return false;
+    if (F.watch && !getWatch().includes(keyOf(c, r))) return false;
+    return presetOk(r);
+  };
+  const field = (label, a, b, unit) => `<label class="lf-f"><span>${label}</span><span class="lf-rng">
+      <input type="number" inputmode="decimal" step="any" data-f="${a}" value="${esc(F[a])}" placeholder="${t("lf.min")}" aria-label="${label} ${t("lf.min")}">
+      <em>–</em><input type="number" inputmode="decimal" step="any" data-f="${b}" value="${esc(F[b])}" placeholder="${t("lf.max")}" aria-label="${label} ${t("lf.max")}">${unit ? `<i>${unit}</i>` : ""}</span></label>`;
+  const renderBox = () => {
+    box.innerHTML = `
+      <div class="lf-presets" role="group" aria-label="${t("lf.presets")}">${PRESETS.map((k) => `<button type="button" data-preset="${k}" aria-pressed="${F.preset === k}">${t("lf.p." + k)}</button>`).join("")}</div>
+      <div class="lf-grid">
+        ${field(t("col.price"), "pmin", "pmax", "$")}
+        ${field(t("lf.day"), "dmin", "dmax", "%")}
+        ${field(t("lf.month"), "mmin", "mmax", "%")}
+        <label class="lf-f"><span>${c === "crypto" ? t("lf.minCap") : t("lf.minVol")}</span><select data-f="size">${SIZE_STEPS.map((v, i) => `<option value="${i}" ${+F.size === i ? "selected" : ""}>${i ? "≥ $" + fmtBig(v) : t("lf.any")}</option>`).join("")}</select></label>
+        ${issuers.length ? `<label class="lf-f"><span>${t("lf.issuer")}</span><select data-f="issuer"><option value="">${t("lf.any")}</option>${issuers.map((l) => `<option value="${l}" ${F.issuer === l ? "selected" : ""}>${esc(ISSUERS[l])}</option>`).join("")}</select></label>` : ""}
+        ${groups.length ? `<label class="lf-f"><span>${t("lf.group")}</span><select data-f="issuer"><option value="">${t("lf.any")}</option>${groups.map((g) => `<option value="${esc(g)}" ${F.issuer === g ? "selected" : ""}>${esc(term(g))}</option>`).join("")}</select></label>` : ""}
+        <label class="lf-f"><span>${t("lf.trend")}</span><select data-f="trend"><option value="">${t("lf.any")}</option><option value="up" ${F.trend === "up" ? "selected" : ""}>${t("lf.above")}</option><option value="down" ${F.trend === "down" ? "selected" : ""}>${t("lf.below")}</option></select></label>
+        <label class="lf-f lf-chk"><input type="checkbox" data-f="watch" ${F.watch ? "checked" : ""}> ${t("lf.watch")}</label>
+      </div>
+      <div class="lf-foot"><span class="muted" id="lf-res"></span><button type="button" class="more st-btn" id="lf-reset">${t("lf.reset")}</button></div>`;
+  };
   const draw = () => {
-    const f = filter.toUpperCase();
-    let list = f ? rows.filter((r) => r.s.includes(f) || (r.n || "").toUpperCase().includes(f)) : rows.slice();
-    const val = (r) => sortKey === "dv" ? dv(r) : r[sortKey];
-    list.sort((a, b) => {
-      const x = val(a), y = val(b);
-      if (x == null) return 1;
-      if (y == null) return -1;
-      return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
+    let list = rows.filter(match);
+    const val = (r) => (S.key === "dv" ? dv(r) : S.key === "k30" ? ch30(r) : r[S.key]);
+    list.sort((x, y) => {
+      const a1 = val(x), b1 = val(y);
+      if (a1 == null) return 1;
+      if (b1 == null) return -1;
+      return (typeof a1 === "string" ? a1.localeCompare(b1) : a1 - b1) * S.dir;
     });
-    table.innerHTML = `<div class="scroll"><table>
-      <thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}">${l}${k === sortKey ? (dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th aria-label="${t("col.30d")}"></th></tr></thead>
+    const n = activeCount(), badge = toggle.querySelector(".lf-badge");
+    badge.hidden = !n; badge.textContent = n;
+    document.getElementById("count").textContent = list.length === rows.length ? fmtInt(rows.length) : `${fmtInt(list.length)} / ${fmtInt(rows.length)}`;
+    const res = document.getElementById("lf-res");
+    if (res) res.textContent = t("lf.results", { n: fmtInt(list.length) });
+    table.innerHTML = list.length ? `<div class="scroll"><table>
+      <thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === S.key ? "sorted" : ""}${k === "k30" ? " c30" : ""}">${l}${k === S.key ? (S.dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th class="spark-cell" aria-label="${t("col.30d")}"></th></tr></thead>
       <tbody>${list.slice(0, shown).map((r) => `<tr data-h="${hrefOf(c, r)}">
         <td><span class="id">${logo(c, r)}<span><b>${esc(r.s)}</b><span class="sub">${esc(c === "commodities" ? term(r.n) : r.n)}</span></span></span></td>
         <td class="num">$${fmtPrice(r.p)}</td>
         <td class="num">${chg(r.c)}</td>
-        <td class="num">${fmtBig(c === "crypto" ? r.m : dv(r))}</td>
+        <td class="num c30">${chg(ch30(r))}</td>
+        <td class="num">${fmtBig(sizeOf(r))}</td>
         <td class="spark-cell">${sparkline(r.k, 72, 24)}</td></tr>`).join("")}</tbody></table></div>
-      ${list.length > shown ? `<button class="more">${t("more", { n: fmtInt(list.length - shown) })}</button>` : ""}`;
+      ${list.length > shown ? `<button class="more">${t("more", { n: fmtInt(list.length - shown) })}</button>` : ""}`
+      : `<p class="empty">${t("lf.none")}</p>`;
     table.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
-      if (sortKey === th.dataset.k) dir = -dir; else { sortKey = th.dataset.k; dir = th.dataset.k === "s" ? 1 : -1; }
+      if (S.key === th.dataset.k) S.dir = -S.dir; else { S.key = th.dataset.k; S.dir = th.dataset.k === "s" ? 1 : -1; }
       draw();
     }));
     table.querySelectorAll("tr[data-h]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.h; }));
     table.querySelector(".more")?.addEventListener("click", () => { shown += PAGE * 2; draw(); });
   };
+  const open = (on) => { box.hidden = !on; toggle.setAttribute("aria-expanded", String(on)); if (on && !box.innerHTML) { renderBox(); draw(); } };
+  toggle.addEventListener("click", () => open(box.hidden));
+  box.addEventListener("input", (e) => {
+    const k = e.target.dataset.f; if (!k) return;
+    F[k] = e.target.type === "checkbox" ? e.target.checked : k === "size" ? +e.target.value : e.target.value;
+    shown = PAGE; draw();
+  });
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.preset) { F.preset = b.dataset.preset; box.querySelectorAll("[data-preset]").forEach((o) => o.setAttribute("aria-pressed", String(o === b))); }
+    else if (b.id === "lf-reset") { Object.assign(F, lfDefaults()); document.getElementById("filter").value = ""; renderBox(); }
+    else return;
+    shown = PAGE; draw();
+  });
+  const fi = document.getElementById("filter");
+  fi.value = F.q;
+  fi.addEventListener("input", () => { F.q = fi.value; shown = PAGE; draw(); });
+  if (activeCount()) open(true);
   draw();
-  document.getElementById("filter").addEventListener("input", (e) => { filter = e.target.value.trim(); shown = PAGE; draw(); });
 }
 
 // ------------------------------------------------------------ chart
@@ -600,6 +690,9 @@ async function renderDetail(kind, id) {
 
 // ------------------------------------------------------------ hero cards
 
+const heroHead = (title, date) => `<div class="hero-head"><h1>${title}</h1>${date ? `<span class="asof">${esc(date)}</span>` : ""}</div>`;
+const SHORT_NAME = { NDX: "Nasdaq 100", SPX: "S&P 500", DJI: "Dow Jones" };
+
 const SHORT_UNIT = { "USD per troy ounce": "/oz", "USD per barrel": "/bbl", "USD per million BTU": "/MMBtu" };
 
 function qcards(c, rows) {
@@ -607,7 +700,7 @@ function qcards(c, rows) {
     const cur = r.g === "Index" ? "" : "$";
     const u = SHORT_UNIT[r.u] ? ` <small>${SHORT_UNIT[r.u]}</small>` : "";
     return `<a class="qcard" href="${hrefOf(c, r)}">
-      <span class="id">${logo(c, r)}<span class="who"><b>${esc(term(r.n))}</b><small>${esc(r.s)}</small></span></span>
+      <span class="id">${logo(c, r)}<span class="who"><b>${esc(SHORT_NAME[r.s] || term(r.n))}</b><small>${esc(r.s)}</small></span></span>
       <span class="q-val num">${cur}${fmtPrice(r.p)}${u}</span>
       ${chg(r.c)}
       ${sparkline(r.k, 160, 36)}
@@ -620,8 +713,7 @@ function qcards(c, rows) {
 const FNG_KEYS = { "Extreme Fear": "fng.xfear", Fear: "fng.fear", Neutral: "fng.neutral", Greed: "fng.greed", "Extreme Greed": "fng.xgreed" };
 
 function cryptoHero(mk, eyebrow, n) {
-  const head = `<div><p class="eyebrow">${eyebrow}</p><h1>${t("h.crypto")}</h1>
-    <p class="muted">${t("heroText", { n: fmtInt(n), noun: CLASSES.crypto.noun })}</p></div>`;
+  const head = heroHead(t("h.crypto"), eyebrow);
   if (!mk) return `<section class="hero hero-q">${head}<p class="muted">${t("notBuilt")}</p></section>`;
   const dom = mk.dominance || {};
   const fng = (mk.fng || []).at(-1);
@@ -643,7 +735,6 @@ function cryptoHero(mk, eyebrow, n) {
         ${mk.fng?.length ? `<figure class="mini-fig"><figcaption>${t("m.fngYear")}</figcaption><div class="mini" data-mini="fng"></div></figure>` : ""}
         ${mk.btcShare?.length ? `<figure class="mini-fig"><figcaption>${t("m.btcYear")}</figcaption><div class="mini" data-mini="btc"></div></figure>` : ""}
       </div>
-      <p class="note">${t("m.note")}</p>
     </div></section>`;
 }
 

@@ -88,7 +88,6 @@ async function renderMarket() {
     loadIndex().catch(() => null), loadList("stocks"), loadList("etfs"), loadList("crypto"), loadList("commodities"), loadList("indices"),
     getJSON("data/crypto_market.json").catch(() => null),
   ]);
-  const asOf = idx?.asOf ? ` · ${t("closeOf", { d: fmtDate(idx.asOf) })}` : "";
   const draw = () => {
     const sectors = SECTOR_ETFS.map((s) => etfs.find((r) => r.s === s)).filter(Boolean);
     const liquid = stocks.filter((r) => r.p != null && r.p >= 2);
@@ -104,8 +103,7 @@ async function renderMarket() {
     const spot = comm.filter((r) => r.spot), funds = comm.filter((r) => !r.spot);
 
     app.innerHTML = `
-      <section class="hero hero-q"><div><p class="eyebrow">${t("tab.overview")}${asOf}</p><h1>${t("ov.title")}</h1>
-        <p class="muted">${t("ov.text")}</p></div>
+      <section class="hero hero-q">${heroHead(t("ov.title"), idx?.asOf ? t("closeOf", { d: fmtDate(idx.asOf) }) : "")}
         ${ix.length ? qcards("indices", ix) : ""}</section>
       <div class="ov-bar">
         <div class="ranges" role="group" aria-label="${t("ov.period")}">${["1D", "1W", "1M"].map((k) => `<button data-p="${k}" aria-pressed="${k === OV_PERIOD}">${t("r." + k)}</button>`).join("")}</div>
