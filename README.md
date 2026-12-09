@@ -27,6 +27,7 @@
 - **Returns and volume** over 1 week, 1 month, 3 and 6 months, 1 year and year to date, plus the 52-week range.
 - **Overview per tab** with advancing/declining breadth, top gainers and losers, and a sortable, filterable table with 30-day sparklines.
 - **Watchlist** kept in your browser's local storage. Nothing is sent anywhere.
+- **Logos** for stocks (and issuer logos for ETFs from listed issuers such as iShares, SPDR and Invesco) from the [us-stock-logos](https://www.npmjs.com/package/us-stock-logos) package, coin logos from CoinGecko and drawn icons for commodities. All are served from the site itself, so no third party sees visitors.
 - **Light and dark themes** that follow your system setting.
 
 ## How it works
@@ -56,6 +57,7 @@ Alpha Vantage (ETF holdings)┘          └── previous days and holdings, r
 | Stock and ETF prices and volume | [Massive](https://massive.com) (free plan) | Daily, after the close |
 | Crypto prices, market cap, supply | [CoinGecko](https://www.coingecko.com) (free Demo API) | Daily |
 | Spot WTI, Brent and Henry Hub gas | [FRED](https://fred.stlouisfed.org), Federal Reserve Bank of St. Louis | Daily, as published |
+| Stock logos | [us-stock-logos](https://www.npmjs.com/package/us-stock-logos) (MIT tooling; trademarks belong to their owners) | Each run |
 | ETF holdings, weights and profile | [Alpha Vantage](https://www.alphavantage.co) (free plan) | 24 ETFs per day, most traded first |
 
 Prices are end of day and may be delayed. Nothing on the site is investment advice.

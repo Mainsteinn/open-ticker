@@ -29,6 +29,8 @@ import gzip
 import io
 import json
 import os
+import re
+import shutil
 import sys
 import threading
 import time
@@ -326,7 +328,76 @@ def build_crypto(out_dir, key):
         rows.append({"s": doc["symbol"], "id": c["id"], "n": doc["name"], "p": last, "c": doc["changePct"],
                      "v": c.get("total_volume"), "m": c.get("market_cap"),
                      "k": [p[1] for p in prices[-30:]]})
+    add_crypto_logos(out_dir, coins, rows)
     return rows
+
+
+# ---------------------------------------------------------------- logos
+
+# ETFs carry their issuer's logo, where the issuer is a listed company.
+ETF_ISSUERS = [
+    (r"^ishares\b", "BLK"), (r"^spdr\b|^the select sector spdr", "STT"), (r"^invesco\b", "IVZ"),
+    (r"^schwab\b", "SCHW"), (r"^jpmorgan\b|^j\.p\. morgan", "JPM"), (r"^franklin\b", "BEN"),
+    (r"^wisdomtree\b", "WT"), (r"^goldman sachs\b", "GS"), (r"^morgan stanley\b", "MS"),
+    (r"^principal\b", "PFG"), (r"^john hancock\b", "MFC"), (r"^columbia\b", "AMP"),
+    (r"^virtus\b", "VRTS"), (r"^victoryshares\b|^victory\b", "VCTR"), (r"^federated hermes\b", "FHI"),
+    (r"^t\. ?rowe price\b", "TROW"), (r"^sprott\b", "SII"), (r"^cohen & steers\b", "CNS"),
+]
+
+
+def logo_file(src, sym):
+    for cand in (sym, sym.replace(".", "-"), sym.replace("/", "-")):
+        path = os.path.join(src, f"{cand}.webp")
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def add_logos(out_dir, src, stock_rows, etf_rows):
+    """Copy logos from the us-stock-logos package next to the site, so visitors
+    load them from this site and not from a third party."""
+    if not src or not os.path.isdir(src):
+        print("warning: no logo folder given, stock and ETF logos are skipped", file=sys.stderr)
+        return
+    dest = os.path.join(out_dir, "..", "logos", "s")
+    os.makedirs(dest, exist_ok=True)
+    issuers = [(re.compile(rx, re.I), t) for rx, t in ETF_ISSUERS]
+    copied = set()
+    found = 0
+    for row in stock_rows + etf_rows:
+        sym = row["s"]
+        path = logo_file(src, sym)
+        name = sym
+        if not path and row in etf_rows:
+            name = next((t for rx, t in issuers if rx.search(row.get("n") or "")), None)
+            path = logo_file(src, name) if name else None
+        if not path:
+            continue
+        if name not in copied:
+            shutil.copyfile(path, os.path.join(dest, f"{name.replace('/', '-')}.webp"))
+            copied.add(name)
+        row["l"] = name.replace("/", "-")
+        found += 1
+    print(f"Logos for {found} stocks and ETFs ({len(copied)} files)")
+
+
+def add_crypto_logos(out_dir, coins, rows):
+    dest = os.path.join(out_dir, "..", "logos", "c")
+    os.makedirs(dest, exist_ok=True)
+    by_id = {c["id"]: c for c in coins}
+    for row in rows:
+        url = (by_id.get(row["id"]) or {}).get("image") or ""
+        if not url.startswith("https://"):
+            continue
+        data = fetch(url.replace("/large/", "/small/"), BOT_UA, retries=2, timeout=30, quiet404=True)
+        if not data:
+            continue
+        ext = ".png" if data[:4] == b"\x89PNG" else ".jpg" if data[:2] == b"\xff\xd8" else ".webp" if data[8:12] == b"WEBP" else None
+        if not ext:
+            continue
+        with open(os.path.join(dest, row["id"] + ext), "wb") as f:
+            f.write(data)
+        row["l"] = row["id"] + ext
 
 
 # ---------------------------------------------------------------- commodities
@@ -438,6 +509,8 @@ def main():
     ap.add_argument("--out", default="site/data")
     ap.add_argument("--site", default=os.environ.get("SITE_URL") or "https://open-ticker.pages.dev",
                     help="live sites to carry data over from, comma separated, best first")
+    ap.add_argument("--logos", default=os.environ.get("LOGO_DIR", ""),
+                    help="folder of <TICKER>.webp logos from the us-stock-logos package")
     ap.add_argument("--limit", type=int, default=0, help="only build the first N stocks and ETFs")
     args = ap.parse_args()
     started = time.time()
@@ -466,6 +539,7 @@ def main():
         if sym in by_sym:
             build_ticker(by_sym[sym], "etf", days, args.out, {"profile": prof})
 
+    add_logos(args.out, args.logos, stock_rows, etf_rows)
     etf_by_sym = {r["s"]: r for r in etf_rows}
     commodity_rows = [dict(etf_by_sym[s], g=COMMODITY_FUNDS[s][1], u=COMMODITY_FUNDS[s][0])
                       for s in COMMODITY_FUNDS if s in etf_by_sym]

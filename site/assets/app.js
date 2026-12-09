@@ -69,6 +69,35 @@ async function loadList(name) {
 }
 
 // Each row gets the hash route of its page.
+// ------------------------------------------------------------ logos
+
+const SVG = (d, fill = "none") => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="${fill}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON = {
+  oil: SVG("M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"),
+  gas: SVG("M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.8 2.5-5 .3 1.7 1 2.6 2 3 0-3-.5-5.5.5-8z"),
+  fuel: SVG("M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M4 20h11M7 8h5M14 11h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V8.5L17.5 6"),
+  grain: SVG("M12 21V9M12 13c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zm0 0c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4zm0-4c-2 0-3.2-1.3-3.2-3.3 2 0 3.2 1.3 3.2 3.3zm0 0c2 0 3.2-1.3 3.2-3.3-2 0-3.2 1.3-3.2 3.3zM12 17c-2.5 0-4-1.5-4-4M12 17c2.5 0 4-1.5 4-4"),
+  bean: SVG("M8.5 4.5c3-1.5 7 .5 8 4s-1 6-1.5 8c-.8 3-4.7 4.3-7.3 2.3S4 13 5 9.5c.5-2 1.5-4 3.5-5z"),
+  cube: SVG("M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9l8-4.5M12 12L4 7.5M12 12v9"),
+  layers: SVG("M12 4l9 4.5-9 4.5-9-4.5L12 4zm-9 9l9 4.5 9-4.5"),
+};
+function commodityMark(text) {
+  const t = text.toLowerCase();
+  const el = [["gold", "Au", "gold"], ["silver", "Ag", "silver"], ["platinum", "Pt", "plat"], ["palladium", "Pd", "plat"], ["copper", "Cu", "copper"], ["base metal", "Al", "steel"]]
+    .find(([k]) => t.includes(k));
+  if (el) return `<span class="logo el ${el[2]}" aria-hidden="true">${el[1]}</span>`;
+  const [icon, tone] = /natural gas/.test(t) ? ["gas", "energy"] : /gasoline/.test(t) ? ["fuel", "energy"] : /oil|brent|wti/.test(t) ? ["oil", "energy"]
+    : /corn|wheat|agri/.test(t) ? ["grain", "agri"] : /soy/.test(t) ? ["bean", "agri"] : /sugar/.test(t) ? ["cube", "agri"] : ["layers", "broad"];
+  return `<span class="logo ic ${tone}" aria-hidden="true">${ICON[icon]}</span>`;
+}
+function logo(c, r) {
+  if (c === "commodities" || r.spot) return commodityMark(`${r.u || ""} ${r.n || ""}`);
+  const mono = esc((r.s || "?").replace(/[^A-Z0-9]/gi, "").slice(0, 1) || "?");
+  if (!r.l) return `<span class="logo mono" data-t="${mono}" aria-hidden="true"></span>`;
+  const src = c === "crypto" ? `logos/c/${r.l}` : `logos/s/${r.l}.webp`;
+  return `<span class="logo img" data-t="${mono}" aria-hidden="true"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.className='logo mono';this.remove()"></span>`;
+}
+
 const hrefOf = (cls, r) => cls === "crypto" ? `#/c/${r.id}` : r.spot ? `#/m/${r.id}` : `#/s/${r.s}`;
 const keyOf = (cls, r) => cls === "crypto" ? `c:${r.id}` : r.spot ? `m:${r.id}` : `s:${r.s}`;
 
@@ -120,7 +149,7 @@ async function search(term) {
 function renderSuggest() {
   if (!sugItems.length) { suggest.hidden = true; return; }
   suggest.innerHTML = sugItems.map(({ c, r }, i) =>
-    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}"><b>${esc(r.s)}</b><span>${esc(r.n)}</span><em>${CLASSES[c].label}</em></li>`).join("");
+    `<li role="option" data-h="${esc(hrefOf(c, r))}" aria-selected="${i === sugIndex}">${logo(c, r)}<b>${esc(r.s)}</b><span>${esc(r.n)}</span><em>${CLASSES[c].label}</em></li>`).join("");
   suggest.hidden = false;
 }
 
@@ -175,7 +204,7 @@ const chg = (v) => `<span class="chg ${cls(v)}">${v == null ? "–" : (v > 0 ? "
 function tiles(c, rows) {
   return `<div class="tiles">${rows.map((r) => `
     <a class="tile" href="${hrefOf(c, r)}">
-      <span class="tile-top"><b>${esc(r.s)}</b>${chg(r.c)}</span>
+      <span class="tile-top"><span class="id">${logo(c, r)}<b>${esc(r.s)}</b></span>${chg(r.c)}</span>
       <small>${esc(r.u || r.n)}</small>
       ${sparkline(r.k, 160, 44)}
       <span class="num tile-price">$${fmtPrice(r.p)}</span>
@@ -186,7 +215,7 @@ function rowsHtml(items, emptyText) {
   if (!items.length) return `<p class="empty">${emptyText}</p>`;
   return `<ul class="rows">${items.map(([c, r]) => `
     <li><a href="${hrefOf(c, r)}">
-      <span class="who"><b>${esc(r.s)}</b><small>${esc(r.u || r.n)}</small></span>
+      ${logo(c, r)}<span class="who"><b>${esc(r.s)}</b><small>${esc(r.u || r.n)}</small></span>
       ${sparkline(r.k, 64, 24)}
       <span class="px"><b class="num">$${fmtPrice(r.p)}</b>${chg(r.c)}</span>
     </a></li>`).join("")}</ul>`;
@@ -262,7 +291,7 @@ async function renderOverview(c) {
     table.innerHTML = `<div class="scroll"><table>
       <thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}">${l}${k === sortKey ? (dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th aria-label="30 days"></th></tr></thead>
       <tbody>${list.slice(0, shown).map((r) => `<tr data-h="${hrefOf(c, r)}">
-        <td><b>${esc(r.s)}</b><span class="sub">${esc(r.n)}</span></td>
+        <td><span class="id">${logo(c, r)}<span><b>${esc(r.s)}</b><span class="sub">${esc(r.n)}</span></span></span></td>
         <td class="num">$${fmtPrice(r.p)}</td>
         <td class="num">${chg(r.c)}</td>
         <td class="num">${fmtBig(c === "crypto" ? r.m : dv(r))}</td>
@@ -383,7 +412,21 @@ function statsHtml(d) {
     <dl class="stats">${stats.map(([k, x]) => `<div class="stat"><dt>${k}</dt><dd class="num">${x}</dd></div>`).join("")}</dl>`;
 }
 
-function holdingsHtml(pr) {
+function holdLogo(h, lmap) {
+  const r = h[0] && lmap.get(h[0]);
+  return r ? logo("stocks", r) : `<span class="logo mono" data-t="${esc((h[0] || h[1] || "?").replace(/[^A-Z0-9]/gi, "").slice(0, 1))}" aria-hidden="true"></span>`;
+}
+
+function holdRow(h, i, maxW, lmap) {
+  const sym = h[0] && h[0] !== "n/a" ? h[0] : "";
+  return `<tr${sym && lmap.has(sym) ? ` data-h="#/s/${esc(sym)}"` : ""}>
+    <td class="muted num">${i + 1}</td>
+    <td><span class="id">${holdLogo(h, lmap)}<span><b>${esc(sym)}</b><span class="sub">${esc(titleCase(h[1]))}</span></span></span></td>
+    <td class="w"><span class="wbar"><span style="width:${((h[2] || 0) / maxW) * 100}%"></span></span><span class="num">${fmtPct(h[2], false)}</span></td>
+  </tr>`;
+}
+
+function holdingsHtml(pr, lmap) {
   if (!pr || !pr.holdings?.length) return "";
   const top = pr.holdings.slice(0, 25);
   const maxW = Math.max(...top.map((h) => h[2] || 0)) || 1;
@@ -393,11 +436,7 @@ function holdingsHtml(pr) {
     <section class="block">
       <div class="block-head"><h2>Top holdings</h2><small class="muted">Top 10 = ${fmtPct(topShare, false)} of the fund</small></div>
       <table class="hold"><thead><tr><th>#</th><th>Holding</th><th>Weight</th></tr></thead><tbody>
-        ${top.map((h, i) => `<tr${h[0] && h[0] !== "n/a" ? ` data-h="#/s/${esc(h[0])}"` : ""}>
-          <td class="muted num">${i + 1}</td>
-          <td><b>${esc(h[0] && h[0] !== "n/a" ? h[0] : "")}</b><span class="sub">${esc(titleCase(h[1]))}</span></td>
-          <td class="w"><span class="wbar"><span style="width:${((h[2] || 0) / maxW) * 100}%"></span></span><span class="num">${fmtPct(h[2], false)}</span></td>
-        </tr>`).join("")}
+        ${top.map((h, i) => holdRow(h, i, maxW, lmap)).join("")}
       </tbody></table>
       ${pr.holdings.length > 25 ? `<button class="more" id="allhold">Show all ${pr.holdings.length} listed holdings</button>` : ""}
     </section>
@@ -425,6 +464,10 @@ async function renderDetail(kind, id) {
   }
   const commodityFund = d.type === "etf" && (await loadList("commodities")).some((r) => r.s === d.symbol && !r.spot);
   setTab(d.type === "crypto" ? "crypto" : d.type === "spot" || commodityFund ? "commodities" : d.type === "etf" ? "etfs" : "stocks");
+  const cls_ = kind === "c" ? "crypto" : kind === "m" || commodityFund ? "commodities" : d.type === "etf" ? "etfs" : "stocks";
+  const listRow = (await loadList(cls_)).find((r) => (kind === "s" ? r.s === d.symbol : r.id === id));
+  const mark = logo(cls_, listRow || { s: d.symbol, n: d.name, spot: kind === "m" ? 1 : 0 });
+  const lmap = new Map(d.profile ? (await loadList("stocks")).map((r) => [r.s, r]) : []);
   const key = kind === "s" ? `s:${d.symbol}` : `${kind}:${id}`;
   const watching = getWatch().includes(key);
   const unit = d.unit ? ` <small class="muted">${esc(d.unit)}</small>` : "";
@@ -437,10 +480,10 @@ async function renderDetail(kind, id) {
       <div>
         <section class="card quote-card">
           <div class="quote-top">
-            <div>
+            <div class="title-id">${mark}<div>
               <p class="eyebrow">${esc(d.symbol)} · ${esc(typeLabel)}${d.exchange && d.type !== "crypto" && d.type !== "spot" ? ` · ${esc(d.exchange)}` : ""}</p>
               <h1>${esc(d.type === "etf" ? titleCase(d.name).replace(/\bEtf\b/g, "ETF") : d.name)}</h1>
-            </div>
+            </div></div>
             <button class="watch" aria-pressed="${watching}">${watching ? "✓ Watching" : "+ Watch"}</button>
           </div>
           <div class="big num" id="big">$${fmtPrice(d.last)}${unit}</div>
@@ -451,7 +494,7 @@ async function renderDetail(kind, id) {
           </div>
         </section>
         <section class="block" id="stats">${statsHtml(d)}</section>
-        ${holdingsHtml(d.profile)}
+        ${holdingsHtml(d.profile, lmap)}
         ${d.type === "etf" && !d.profile ? `<p class="note">Holdings for this ETF are not available yet. The most traded ETFs are refreshed in turn every day.</p>` : ""}
         <p class="note">${d.prices.length ? `${SOURCES[d.priceSource] || ""} Last data point ${fmtDate(d.asOf)}.` : "No price data for this item yet."}</p>
       </div>
@@ -496,10 +539,9 @@ async function renderDetail(kind, id) {
   app.querySelectorAll(".hold tr[data-h]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.h; }));
   document.getElementById("allhold")?.addEventListener("click", (e) => {
     const all = d.profile.holdings, maxW = Math.max(...all.map((h) => h[2] || 0)) || 1;
-    app.querySelector(".hold tbody").innerHTML = all.map((h, i) => `<tr><td class="muted num">${i + 1}</td>
-      <td><b>${esc(h[0] && h[0] !== "n/a" ? h[0] : "")}</b><span class="sub">${esc(titleCase(h[1]))}</span></td>
-      <td class="w"><span class="wbar"><span style="width:${((h[2] || 0) / maxW) * 100}%"></span></span><span class="num">${fmtPct(h[2], false)}</span></td></tr>`).join("");
+    app.querySelector(".hold tbody").innerHTML = all.map((h, i) => holdRow(h, i, maxW, lmap)).join("");
     e.target.remove();
+    app.querySelectorAll(".hold tr[data-h]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.h; }));
   });
   let t;
   window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 120); };

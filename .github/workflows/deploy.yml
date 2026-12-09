@@ -30,13 +30,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Fetch stock logos
+        # Community logo set (MIT tooling), pinned to a version.
+        run: |
+          mkdir -p "$RUNNER_TEMP/logos"
+          cd "$RUNNER_TEMP/logos"
+          npm pack us-stock-logos@1.0.1 --silent
+          tar xzf us-stock-logos-1.0.1.tgz package/dist/webp
+
       - name: Build market data
         env:
           MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-        run: python scripts/build_data.py --out site/data --limit "${{ github.event.inputs.limit || '0' }}"
+        run: python scripts/build_data.py --out site/data --logos "$RUNNER_TEMP/logos/package/dist/webp" --limit "${{ github.event.inputs.limit || '0' }}"
 
       - name: Deploy to Cloudflare Pages
         env:
