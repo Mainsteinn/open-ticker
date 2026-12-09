@@ -304,8 +304,26 @@ td .sub { display: block; font-size: 12px; color: var(--muted); max-width: 280px
 .sector b { text-align: right; }
 
 /* ---------------------------------------------------------------- footer */
-.foot { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13px; text-align: center; padding: 20px 24px 26px; }
-.foot p { margin: 4px 0; }
+.foot { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13px; line-height: 1.55; padding-top: 36px; }
+.foot-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 40px; padding-bottom: 28px; }
+.foot h3 { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+.foot p { margin: 0 0 10px; }
+.foot-brand { color: var(--ink); margin-bottom: 12px; font-size: 16px; }
+.foot-brand svg { width: 24px; height: 24px; }
+.foot-brand svg rect { fill: var(--navy-2); }
+.foot-brand svg path { stroke: #fff; }
+.foot-disc { font-size: 12px; }
+.foot-src { display: grid; gap: 0; margin: 0; }
+.foot-src div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.foot-src div:first-child { padding-top: 0; }
+.foot-src dt { color: var(--muted); }
+.foot-src dd { margin: 0; text-align: right; font-weight: 600; }
+.foot-src a { color: var(--ink); }
+.foot-src a:hover { color: var(--accent); }
+.foot-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 12px;
+  border-top: 1px solid var(--line); padding-top: 14px; padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
 
 @media (max-width: 960px) {
   .cols, .hero { grid-template-columns: minmax(0, 1fr); }
@@ -428,4 +446,133 @@ h2.sec { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-sp
   .m-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .m-stat.fng { grid-column: 1 / -1; }
   .m-stat b { font-size: 16px; }
+}
+
+
+/* ================================================================ screen formats
+   phone <= 640 · tablet 641-1024 · desktop 1025-1799 · ultrawide >= 1800
+   fold: unfolded, nearly square foldables and windows spanning a hinge
+   (html[data-device] is set by app.js; media queries cover the rest) */
+
+/* notches and rounded corners */
+.wrap, main { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+
+/* touch screens: larger targets */
+@media (pointer: coarse) {
+  .tabs a { min-height: 46px; }
+  .ranges button { min-height: 40px; padding: 8px 14px; }
+  .seg button { min-height: 44px; }
+  .ov-t input { width: 20px; height: 20px; }
+  #filter { height: 40px; }
+}
+
+/* tablets */
+@media (min-width: 641px) and (max-width: 1024px) {
+  main { padding-top: 24px; }
+  .side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .qcards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .chart { height: 300px; }
+  .foot-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  .foot-about { grid-column: 1 / -1; }
+}
+
+/* foldables: unfolded inner screens are close to square */
+:root[data-device="fold"] .cols { grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; }
+:root[data-device="fold"] .side { position: static; grid-template-columns: 1fr; }
+:root[data-device="fold"] .hero { grid-template-columns: minmax(0, 1fr); }
+:root[data-device="fold"] .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-device="fold"] .qcards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+:root[data-device="fold"] .ta { grid-template-columns: minmax(0, 1fr); }
+:root[data-device="fold"] .ta-sum { border-right: 0; border-bottom: 1px solid var(--line); }
+:root[data-device="fold"] .chart { height: 260px; }
+
+/* a window spanning the hinge of a dual-screen or foldable device:
+   main content on the first screen, the side column on the second */
+@media (horizontal-viewport-segments: 2) {
+  main, .wrap { max-width: none; }
+  .cols {
+    grid-template-columns: calc(env(viewport-segment-width 0 0) - 48px) minmax(0, 1fr);
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 48px);
+  }
+  .side { position: sticky; top: 130px; }
+  .tabs .wrap { padding-left: 24px; }
+}
+@media (vertical-viewport-segments: 2) {
+  .top { position: static; }
+  .chart { height: calc(env(viewport-segment-height 0 0) - 260px); min-height: 200px; }
+}
+
+/* phones held sideways: keep the chart visible */
+@media (max-height: 520px) and (orientation: landscape) {
+  .top { position: static; }
+  .chart { height: 220px; }
+  .side { position: static; }
+}
+
+/* phones */
+@media (max-width: 640px) {
+  .wrap, main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .foot { padding-top: 28px; }
+  .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .foot-bar { flex-direction: column; }
+  .chart-foot { flex-direction: column; align-items: stretch; }
+  .ranges { width: 100%; }
+  .ranges button { flex: 1; padding: 6px 0; }
+  .ovs { justify-content: flex-start; }
+  .m-charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* folded cover screens and very small phones */
+@media (max-width: 360px) {
+  body { font-size: 14px; }
+  .wrap, main { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .top-row { gap: 8px; }
+  .brand svg { width: 24px; height: 24px; }
+  .search input { padding-left: 32px; background-position: 10px center; font-size: 13px; }
+  #gear { width: 34px; height: 34px; }
+  .tabs a { font-size: 12px; padding-left: 2px; padding-right: 2px; }
+  .tiles, .qcards { grid-template-columns: minmax(0, 1fr); }
+  .tile .spark { height: 32px; }
+  .hero { padding: 16px; }
+  .hero h1 { font-size: 21px; }
+  .big { font-size: 28px; }
+  .quote-card { padding: 16px; }
+  .title-id .logo { --s: 36px; }
+  .chart { height: 200px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .m-stats { grid-template-columns: minmax(0, 1fr); }
+  td .sub { max-width: 110px; }
+  th, td { padding: 8px 10px; }
+  .spark-cell { display: none; }
+}
+
+/* ultrawide monitors */
+@media (min-width: 1800px) {
+  .wrap, main { max-width: 1720px; }
+  body { font-size: 16px; }
+  .cols { grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; }
+  .hero h1 { font-size: 34px; }
+  .chart { height: 420px; }
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .qcards { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .d-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .d-more > .hold-wrap, .d-more > #news { min-width: 0; }
+  .m-charts .mini { height: 160px; }
+  .m-charts .mini svg { height: 140px; }
+  .foot-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 64px; }
+}
+@media (min-width: 2400px) {
+  .wrap, main { max-width: 2200px; }
+  .cols { grid-template-columns: minmax(0, 1fr) 420px; }
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .chart { height: 480px; }
+}
+.foot .foot-brand { color: var(--ink); }
+.foot .foot-brand span { display: inline; }
+@media (max-width: 360px) {
+  .qcard { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .qcard .id { grid-column: 1 / -1; }
+  .qcard .spark { display: none; }
+  .q-val { margin-top: 0; font-size: 17px; }
 }

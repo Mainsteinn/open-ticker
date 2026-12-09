@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Ticker · Free market data</title>
-  <meta name="description" content="Free daily prices, charts and returns for Nasdaq stocks, US ETFs with holdings, crypto and commodities.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Open Ticker · Market data</title>
+  <meta name="description" content="End-of-day prices, charts, technical indicators and news for US stocks and ETFs, cryptocurrencies and commodities.">
   <meta name="theme-color" content="#0f2a47">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2a47'/%3E%3Cpath d='M7 21l5.5-6 4.5 3.5L25 10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
@@ -61,8 +61,28 @@
   <main id="app" aria-live="polite"></main>
 
   <footer class="foot">
-    <p data-i18n-html="foot.sources"></p>
-    <p><span data-i18n="foot.note">Daily data, may be delayed. Not investment advice.</span> <span id="updated"></span> · Built by Mainstein</p>
+    <div class="wrap foot-grid">
+      <section class="foot-about">
+        <a class="brand foot-brand" href="#/stocks">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path d="M7 21l5.5-6 4.5 3.5L25 10"/></svg>
+          <span>Open Ticker</span>
+        </a>
+        <p data-i18n="foot.about"></p>
+        <p class="foot-disc" data-i18n="foot.disclaimer"></p>
+      </section>
+      <section>
+        <h3 data-i18n="foot.sourcesTitle"></h3>
+        <dl class="foot-src" id="sources"></dl>
+      </section>
+      <section>
+        <h3 data-i18n="foot.legalTitle"></h3>
+        <p data-i18n="foot.trademarks"></p>
+      </section>
+    </div>
+    <div class="wrap foot-bar">
+      <span>© 2026 Open Ticker · <span data-i18n="foot.built"></span></span>
+      <span id="updated"></span>
+    </div>
   </footer>
 
   <script src="assets/app.js"></script>

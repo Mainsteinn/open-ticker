@@ -247,8 +247,9 @@ async function renderOverview(c) {
   const ups = priced.filter((r) => r.c > 0).length, downs = priced.filter((r) => r.c < 0).length;
   const dv = (r) => r.m || (r.p || 0) * (r.v || 0);
   const liquid = c === "stocks" || c === "etfs" ? priced.filter((r) => r.p >= 2 && (r.p * (r.v || 0)) >= 5e6) : priced;
-  const gainers = liquid.filter((r) => r.c > 0).sort((a, b) => b.c - a.c).slice(0, 4);
-  const losers = liquid.filter((r) => r.c < 0).sort((a, b) => a.c - b.c).slice(0, 4);
+  const per = { ultrawide: 6, desktop: 4, tablet: 4, fold: 4, phone: 4 }[DEVICE] || 4;
+  const gainers = liquid.filter((r) => r.c > 0).sort((a, b) => b.c - a.c).slice(0, per);
+  const losers = liquid.filter((r) => r.c < 0).sort((a, b) => a.c - b.c).slice(0, per);
   const watch = (await watchRows()).filter(([wc]) => wc === c || (c === "stocks" && wc === "indices"));
   const asOf = idx?.asOf ? fmtDate(idx.asOf) : "";
   const share = priced.length ? Math.round((ups / priced.length) * 100) : 0;
@@ -462,7 +463,7 @@ function holdingsHtml(pr, lmap) {
   const maxW = Math.max(...top.map((h) => h[2] || 0)) || 1;
   const sectors = (pr.sectors || []).filter((s) => s[1]).sort((a, b) => b[1] - a[1]);
   const topShare = pr.holdings.slice(0, 10).reduce((s, h) => s + (h[2] || 0), 0);
-  return `
+  return `<div class="hold-wrap">
     <section class="block">
       <div class="block-head"><h2>${t("topHold")}</h2><small class="muted">${t("top10", { p: fmtPct(topShare, false) })}</small></div>
       <table class="hold"><thead><tr><th>${t("h.num")}</th><th>${t("h.holding")}</th><th>${t("h.weight")}</th></tr></thead><tbody>
@@ -473,7 +474,7 @@ function holdingsHtml(pr, lmap) {
     ${sectors.length ? `<section class="block"><h2>${t("sectors")}</h2><div class="sectors">${sectors.map((s) => `
       <div class="sector"><span>${esc(term(String(s[0]).toUpperCase()) !== String(s[0]).toUpperCase() ? term(String(s[0]).toUpperCase()) : titleCase(s[0]))}</span><span class="wbar"><span style="width:${(s[1] / sectors[0][1]) * 100}%"></span></span><b class="num">${fmtPct(s[1], false)}</b></div>`).join("")}
     </div></section>` : ""}
-    <p class="note">${t("holdNote", { d: fmtDate(pr.fetched) })}</p>`;
+    <p class="note">${t("holdNote", { d: fmtDate(pr.fetched) })}</p></div>`;
 }
 
 const source = (k) => (k ? t("src." + k) : "");
@@ -526,10 +527,12 @@ async function renderDetail(kind, id) {
             </div>
           </div>
         </section>
+        <div class="d-more">
         <section class="block" id="stats">${statsHtml(d, cur)}</section>
         ${taHtml(d)}
-        ${d.type === "stock" || d.type === "etf" ? `<section class="block" id="news"><h2>${t("news")}</h2><p class="muted">${t("loading")}</p></section>` : ""}
         ${holdingsHtml(d.profile, lmap)}
+        ${d.type === "stock" || d.type === "etf" ? `<section class="block" id="news"><h2>${t("news")}</h2><p class="muted">${t("loading")}</p></section>` : ""}
+        </div>
         ${d.type === "etf" && !d.profile ? `<p class="note">${t("noHold")}</p>` : ""}
         <p class="note">${d.prices.length ? `${source(d.priceSource)} ${t("lastPoint", { d: fmtDate(d.asOf) })}` : t("noPrices")}</p>
       </div>
@@ -813,10 +816,49 @@ function route() {
   }
   window.scrollTo(0, 0);
 }
+// ------------------------------------------------------------ screen formats
+
+// ultrawide (>= 1800 px), desktop, tablet (641-1024 px), fold (an unfolded,
+// nearly square foldable or a window spanning a hinge) and phone (<= 640 px).
+function deviceClass() {
+  const w = window.innerWidth, h = window.innerHeight || 1, r = w / h;
+  const spans = matchMedia("(horizontal-viewport-segments: 2)").matches || matchMedia("(vertical-viewport-segments: 2)").matches;
+  if (spans) return "fold";
+  if (w >= 1800) return "ultrawide";
+  if (w > 1024) return "desktop";
+  if (w >= 560 && r > 0.78 && r < 1.28) return "fold";
+  if (w > 640) return "tablet";
+  return "phone";
+}
+let DEVICE = deviceClass();
+document.documentElement.dataset.device = DEVICE;
+let deviceTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(deviceTimer);
+  deviceTimer = setTimeout(() => {
+    const next = deviceClass();
+    if (next === DEVICE) return;
+    DEVICE = next;
+    document.documentElement.dataset.device = next;
+    if (!/^#\/[scm]\//.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
+  }, 200);
+});
+
 // ------------------------------------------------------------ settings
+
+const FOOT_SOURCES = [
+  ["fs.prices", "Massive", "https://massive.com"],
+  ["fs.indices", "FRED (St. Louis Fed)", "https://fred.stlouisfed.org"],
+  ["fs.av", "Alpha Vantage", "https://www.alphavantage.co"],
+  ["fs.crypto", "CoinGecko", "https://www.coingecko.com"],
+  ["fs.fng", "alternative.me", "https://alternative.me/crypto/fear-and-greed-index/"],
+  ["fs.logos", "us-stock-logos", "https://www.npmjs.com/package/us-stock-logos"],
+];
 
 function applyStatic() {
   document.documentElement.lang = LANG;
+  document.getElementById("sources").innerHTML = FOOT_SOURCES.map(([k, name, url]) =>
+    `<div><dt>${t(k)}</dt><dd><a href="${url}" rel="noopener" target="_blank">${name}</a></dd></div>`).join("");
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); el.setAttribute("aria-label", t(el.dataset.i18nPh)); });

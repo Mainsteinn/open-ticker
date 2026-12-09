@@ -1,7 +1,7 @@
 <h1 align="center">Open Ticker</h1>
 
 <p align="center">
-  Free end-of-day prices, charts and returns for US stocks, ETFs, crypto and commodities.<br>
+  End-of-day market data, charts, technical indicators and news for US stocks, ETFs, cryptocurrencies and commodities.<br>
   No sign-up, no ads, no tracking.
 </p>
 
@@ -31,6 +31,7 @@
 - **Overview per tab** with advancing/declining breadth, top gainers and losers, and a sortable, filterable table with 30-day sparklines.
 - **Watchlist** kept in your browser's local storage. Nothing is sent anywhere.
 - **Logos** for stocks (and issuer logos for ETFs from listed issuers such as iShares, SPDR and Invesco) from the [us-stock-logos](https://www.npmjs.com/package/us-stock-logos) package, coin logos from CoinGecko and drawn icons for commodities. All are served from the site itself, so no third party sees visitors.
+- **Layouts for every screen:** ultrawide and standard monitors, tablets, phones, foldables (including windows that span the hinge) and small cover screens.
 - **English, Turkish and German** interface, with numbers and dates in the matching local format.
 - **Settings menu** (top right) for language and light, dark or system theme, kept in your browser.
 
