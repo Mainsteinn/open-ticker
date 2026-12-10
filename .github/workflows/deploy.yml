@@ -2,9 +2,12 @@ name: Update data and deploy
 
 on:
   schedule:
-    # 02:30 UTC, Tuesday to Saturday. The free Massive plan publishes a trading
+    # 02:23 UTC, Tuesday to Saturday. The free Massive plan publishes a trading
     # day's closes at 8:15 PM New York time, which is 01:15 UTC in winter.
-    - cron: "30 2 * * 2-6"
+    # GitHub can delay or drop scheduled runs at busy times, so a second run at 07:41
+    # checks the live site and builds only if the first one did not.
+    - cron: "23 2 * * 2-6"
+    - cron: "41 7 * * 2-6"
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +21,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The backup run goes ahead only when the live data is older than the last weekday.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      build: ${{ steps.fresh.outputs.build }}
+    steps:
+      - id: fresh
+        env:
+          BACKUP: ${{ github.event_name == 'schedule' && github.event.schedule == '41 7 * * 2-6' }}
+          SITE_URL: ${{ vars.SITE_URL || (github.repository == 'Mainsteinn/open-ticker' && 'https://open-ticker.pages.dev' || '') }}
+        run: |
+          if [ "$BACKUP" != "true" ] || [ -z "$SITE_URL" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          live="$(curl -fsS --max-time 20 "$SITE_URL/data/index.json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("asOf",""))' || true)"
+          want="$(python3 -c 'import datetime as d; t=d.date.today()-d.timedelta(days=1)
+          while t.weekday()>4: t-=d.timedelta(days=1)
+          print(t.isoformat())')"
+          echo "Live data: ${live:-unknown}, expected: $want"
+          if [ -n "$live" ] && [ "$live" \> "$want" -o "$live" = "$want" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+
   build-deploy:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
