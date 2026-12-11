@@ -186,10 +186,13 @@ public final class MainActivity extends Activity {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public void onBackPressed() {
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
         // Android 12 and earlier; later versions use the callback registered in onCreate.
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < 33 && web != null && web.canGoBack()) {
+            web.goBack();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
