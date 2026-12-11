@@ -47,6 +47,29 @@
 
 <sub>Screenshots use sample data.</sub>
 
+## Android app
+
+Download `open-ticker-<version>.apk` from the [latest release](https://github.com/Mainsteinn/open-ticker/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager. Android 8 or later is needed.
+
+The app shows the same site, with a few things only an app can do:
+
+- Exports (list and portfolio CSV, chart PNG) are saved straight to **Downloads**.
+- Share links open the Android share sheet, and taps give light haptic feedback.
+- Links to open-ticker.pages.dev open in the app; every other link opens in your browser.
+
+<details>
+<summary><strong>Security and signature check</strong></summary>
+
+The app asks only for internet and vibration. It loads nothing but the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), cannot read your files, and keeps its data out of backups. The page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
+
+```
+88:2A:5E:B4:74:F8:39:4B:F3:9A:A1:15:DC:CA:EC:86:46:9C:48:44:82:EF:FC:24:3F:D5:5B:1C:01:27:94:41
+```
+
+which you can compare with `apksigner verify --print-certs open-ticker-<version>.apk`. The same fingerprint is published in [`/.well-known/assetlinks.json`](site/.well-known/assetlinks.json), so Android links the site to this app only.
+
+</details>
+
 ## Use your own API keys
 
 The site works without keys. Visitors who add their own keys get more, fetched by their own browser from the provider they choose for each kind of data.
@@ -68,7 +91,8 @@ The site works without keys. Visitors who add their own keys get more, fetched b
 
 Which endpoints a key can use, and whether a provider answers requests made from a web page, depends on the provider's plan. **Test** shows whether a key works from your browser.
 
-How keys are protected:
+<details>
+<summary><strong>How keys are protected</strong></summary>
 
 - Keys never leave the browser except in requests to their own provider, and the site's Content Security Policy only allows connections to those providers.
 - Where the provider accepts it (Massive, Twelve Data, Finnhub, CoinGecko), the key is sent in a request header, not in the address.
@@ -76,24 +100,7 @@ How keys are protected:
 - Unlocked keys lock again after 30 minutes without use, and each wrong passphrase makes the next attempt wait longer.
 - Where your provider offers it, restrict the key to this site's address, and renew the key if you think it was exposed.
 
-## Android app
-
-Download `open-ticker-<version>.apk` from the [latest release](https://github.com/Mainsteinn/open-ticker/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager. Android 8 or later is needed.
-
-The app shows the same site, with a few things only an app can do:
-
-- Exports (list and portfolio CSV, chart PNG) are saved straight to **Downloads**.
-- Share links open the Android share sheet, and taps give light haptic feedback.
-- Links to open-ticker.pages.dev open in the app; every other link opens in your browser.
-- A clear screen with **Try again** when there is no connection.
-
-**Security.** The app asks only for internet and vibration. It loads nothing but the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), cannot read your files, and keeps its data out of backups. The page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
-
-```
-88:2A:5E:B4:74:F8:39:4B:F3:9A:A1:15:DC:CA:EC:86:46:9C:48:44:82:EF:FC:24:3F:D5:5B:1C:01:27:94:41
-```
-
-which you can compare with `apksigner verify --print-certs open-ticker-<version>.apk`. The same fingerprint is published in [`/.well-known/assetlinks.json`](site/.well-known/assetlinks.json), so Android links the site to this app only.
+</details>
 
 ## Run your own copy
 
