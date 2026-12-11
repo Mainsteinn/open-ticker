@@ -1,0 +1,64 @@
+name: Android
+
+# Builds the Android app. A push builds and checks it; publishing a release on GitHub
+# builds the signed APK and attaches it to that release.
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # only used to attach the APK to a published release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "OT_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [ "${{ github.event_name }}" = release ]; then
+            echo "::error::A release APK needs the KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets"; exit 1
+          else
+            echo "::notice::No signing secrets: this check build is signed with a debug key"
+          fi
+      - name: Build APK
+        working-directory: android
+        env:
+          OT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          OT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          OT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          OT_VERSION_CODE: ${{ github.run_number }}
+          OT_VERSION_NAME: ${{ github.event_name == 'release' && github.event.release.tag_name || format('dev.{0}', github.run_number) }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease lintRelease
+          V="${OT_VERSION_NAME#v}"
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk "out/open-ticker-$V.apk"
+          cd out && sha256sum *.apk | tee SHA256SUMS.txt
+          echo "### APK" >> "$GITHUB_STEP_SUMMARY"; cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach APK to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" android/out/*.apk android/out/SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"

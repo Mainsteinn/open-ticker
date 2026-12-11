@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">Keine Verbindung</string>
+    <string name="offline_text">Open Ticker konnte seinen Server nicht erreichen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="saved">In Downloads gespeichert: %1$s</string>
+    <string name="save_failed">Die Datei konnte nicht gespeichert werden.</string>
+    <string name="share">Teilen</string>
+</resources>

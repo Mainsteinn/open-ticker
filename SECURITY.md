@@ -10,3 +10,12 @@ Please report security problems privately, not in a public issue: open the repos
 - No third-party scripts, trackers or cookies. Settings, lists, portfolio and keys stay in the visitor's browser.
 - Visitors' own API keys are sent only to their provider, in a request header where the provider accepts it. Keys kept on a device are encrypted with AES-256-GCM using a PBKDF2-SHA-256 key (600,000 rounds), and lock after 30 minutes without use.
 - GitHub Actions are pinned to commit hashes and kept up to date by Dependabot.
+
+## What the Android app does to stay safe
+
+- Two permissions only: internet and vibration. No access to files, contacts, location, camera or microphone.
+- Only https://open-ticker.pages.dev loads inside the app. Plain HTTP is refused, only the system's certificate authorities are trusted, and Safe Browsing is on. Every other link opens in the browser.
+- The web view cannot open local files or content, cannot open pop-up windows, and allows no third-party cookies. Debugging is off in release builds.
+- The page can call three functions of the app and nothing else: save a CSV or PNG to Downloads (name and size checked), share a link to the site, and a short vibration. They refuse to work for any other page.
+- The app's data is excluded from cloud backups and device transfers.
+- Release APKs are built and signed by GitHub Actions from this repository and shrunk with R8. The signing certificate's SHA-256 is listed in the README and in `/.well-known/assetlinks.json`.

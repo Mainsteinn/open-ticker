@@ -126,6 +126,8 @@ jobs:
         run: |
           v="${GITHUB_SHA:0:10}"
           sed -i "s/__V__/$v/g" site/index.html site/sw.js
+          # Smaller scripts and styles: minify in place (top-level names stay, the files share them).
+          (cd site/assets && npx --yes esbuild@0.25.12 ./*.js ./*.css --minify --target=es2020 --outdir=. --allow-overwrite --log-level=warning)
           # Share previews point at this copy's own address (relative when none is set).
           case "$SITE_URL" in '') ;; https://*) case "$SITE_URL" in *[!A-Za-z0-9.:/-]*) echo "SITE_URL has unexpected characters"; exit 1;; esac;; *) echo "SITE_URL must start with https://"; exit 1;; esac
           sed -i "s#https://open-ticker.pages.dev#${SITE_URL%/}#g" site/index.html

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">Bağlantı yok</string>
+    <string name="offline_text">Open Ticker sunucusuna ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="saved">İndirilenler klasörüne kaydedildi: %1$s</string>
+    <string name="save_failed">Dosya kaydedilemedi.</string>
+    <string name="share">Paylaş</string>
+</resources>

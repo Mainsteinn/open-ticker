@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.0 (2026-12-11)
+
+**Android app**
+- Open Ticker is now an Android app (Android 8 and later). The APK is attached to each release, built and signed by GitHub Actions.
+- Exports are saved straight to Downloads, share links open the Android share sheet, taps give light haptic feedback, links to the site open in the app, and there is an offline screen with Try again.
+- Hardened: two permissions (internet, vibration), HTTPS only, no file access, data kept out of backups, a narrow and checked bridge between the page and the app. Details in SECURITY.md.
+
+**Site**
+- Scripts and styles are minified when the site is published, so pages load less.
+- Accessibility: the logo link has a name, and links in the footer are underlined.
+
 ## v1.0.0 (2026-12-09)
 
 The first release of Open Ticker.

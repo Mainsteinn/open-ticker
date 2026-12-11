@@ -191,13 +191,7 @@ async function exportWatchCsv() {
       r.c != null ? +(r.c * 100).toFixed(4) : null, "USD", c === "crypto" ? "" : idx?.asOf || "", href].map(cell).join(",");
   });
   const blob = new Blob(["\ufeff" + [head.join(","), ...lines].join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `open-ticker-watchlist-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  saveFile(`open-ticker-watchlist-${new Date().toISOString().slice(0, 10)}.csv`, blob);
 }
 
 // ------------------------------------------------------------ search

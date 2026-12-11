@@ -553,10 +553,7 @@ async function renderStudio(kind, id, savedId) {
   document.getElementById("st-new").addEventListener("click", () => save(true));
   document.getElementById("st-png").addEventListener("click", () => {
     hover = null; draw();
-    const a = document.createElement("a");
-    a.href = cv.toDataURL("image/png");
-    a.download = `${d.symbol}-${dates[i1]}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
+    saveFile(`${d.symbol}-${dates[i1]}.png`, cv.toDataURL("image/png"));
   });
 
   for (const c of cfg.compare) await loadCompare(c);

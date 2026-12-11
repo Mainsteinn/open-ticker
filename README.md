@@ -6,11 +6,12 @@
 
 <p align="center">
   Prices, charts and technical analysis for US stocks, ETFs, cryptocurrencies and commodities.<br>
-  A static website: no server to run, no database, no account.
+  A static website and an Android app: no server to run, no database, no account.
 </p>
 
 <p align="center">
   <a href="https://open-ticker.pages.dev"><strong>Open the site</strong></a> ·
+  <a href="#android-app"><strong>Get the Android app</strong></a> ·
   <a href="#use-your-own-api-keys">Use your own keys</a> ·
   <a href="#run-your-own-copy">Run your own copy</a> ·
   <a href="#make-it-yours">Make it yours</a>
@@ -18,10 +19,11 @@
 
 <p align="center">
   <a href="https://github.com/Mainsteinn/open-ticker/actions/workflows/deploy.yml"><img alt="Daily build" src="https://github.com/Mainsteinn/open-ticker/actions/workflows/deploy.yml/badge.svg"></a>
+  <a href="https://github.com/Mainsteinn/open-ticker/actions/workflows/android.yml"><img alt="Android build" src="https://github.com/Mainsteinn/open-ticker/actions/workflows/android.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
   <a href="https://github.com/Mainsteinn/open-ticker/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/open-ticker?color=0f2a47"></a>
   <img alt="Languages: English, Turkish, German" src="https://img.shields.io/badge/languages-EN%20%C2%B7%20TR%20%C2%B7%20DE-0f2a47">
-  <img alt="No build step" src="https://img.shields.io/badge/build%20step-none-0f2a47">
+  <img alt="Android 8 and later" src="https://img.shields.io/badge/Android-8%2B-0f2a47">
 </p>
 
 <p align="center">
@@ -36,7 +38,7 @@
 | **Charts** | Line and candlestick charts from 15 minutes to 1 week · chart studio with indicators, drawings, comparisons and PNG export |
 | **Tools** | Screener · side-by-side comparison · price alerts · earnings, dividend and economic calendar |
 | **Personal** | Portfolio with purchase prices and dates, gains and losses from one day to all time · lists with groups, ordering, CSV export and share links · all kept in the browser |
-| **Everywhere** | Color blind mode · English, Turkish and German · light and dark themes · installable on phones · no tracking, settings stay in the browser |
+| **Everywhere** | Color blind mode · English, Turkish and German · light and dark themes · Android app, or install the site on any phone · no tracking, settings stay on the device |
 
 <p align="center">
   <img src="docs/images/detail.webp" width="560" alt="Instrument page with a candlestick chart">
@@ -74,6 +76,25 @@ How keys are protected:
 - Unlocked keys lock again after 30 minutes without use, and each wrong passphrase makes the next attempt wait longer.
 - Where your provider offers it, restrict the key to this site's address, and renew the key if you think it was exposed.
 
+## Android app
+
+Download `open-ticker-<version>.apk` from the [latest release](https://github.com/Mainsteinn/open-ticker/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager. Android 8 or later is needed.
+
+The app shows the same site, with a few things only an app can do:
+
+- Exports (list and portfolio CSV, chart PNG) are saved straight to **Downloads**.
+- Share links open the Android share sheet, and taps give light haptic feedback.
+- Links to open-ticker.pages.dev open in the app; every other link opens in your browser.
+- A clear screen with **Try again** when there is no connection.
+
+**Security.** The app asks only for internet and vibration. It loads nothing but the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), cannot read your files, and keeps its data out of backups. The page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
+
+```
+88:2A:5E:B4:74:F8:39:4B:F3:9A:A1:15:DC:CA:EC:86:46:9C:48:44:82:EF:FC:24:3F:D5:5B:1C:01:27:94:41
+```
+
+which you can compare with `apksigner verify --print-certs open-ticker-<version>.apk`. The same fingerprint is published in [`/.well-known/assetlinks.json`](site/.well-known/assetlinks.json), so Android links the site to this app only.
+
 ## Run your own copy
 
 Your copy runs on free tiers of GitHub and Cloudflare and builds its data with your own keys.
@@ -108,7 +129,7 @@ cd site && python3 -m http.server 8000   # open http://localhost:8000
 
 ## Make it yours
 
-Everything is plain HTML, CSS, JavaScript and Python with no framework or build step. Edit a file, refresh the page.
+Everything is plain HTML, CSS, JavaScript and Python with no framework. Edit a file, refresh the page; scripts and styles are only minified when the site is published.
 
 | To change | Edit |
 | --- | --- |
@@ -118,6 +139,7 @@ Everything is plain HTML, CSS, JavaScript and Python with no framework or build 
 | Which commodity funds and sector ETFs are shown | `COMMODITY_FUNDS` and `SECTOR_ETFS` in `scripts/build_data.py` |
 | Update schedule | `cron` in `.github/workflows/deploy.yml` |
 | Name, logo and share image | `site/index.html`, `site/icons/`, `site/og.jpg` |
+| The Android app (address, name, package, icon) | `HOST` in `android/app/src/main/java/.../MainActivity.java`, `android/app/build.gradle.kts`, `android/app/src/main/res/` |
 
 ## How it works
 
@@ -131,6 +153,7 @@ flowchart LR
 - `scripts/build_data.py` collects the data with the Python standard library and reads earlier history back from the live site, so each run only adds what is new.
 - A push that does not change `scripts/build_data.py` reuses the data built last time, so code changes are live within minutes. The scheduled run and **Run workflow** always build fresh data.
 - `site/` is the website. `functions/` renders instrument pages such as `/s/AAPL` for search engines and link previews.
+- `android/` is the app: a small Java WebView shell with no libraries beyond the Android SDK. Publishing a release on GitHub builds the signed APK and attaches it. To sign your copy's APKs, create a key with `keytool` and add it as the secrets `KEYSTORE_B64` (the keystore in Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`; then put its fingerprint in `site/.well-known/assetlinks.json`.
 - Security: a strict Content-Security-Policy, no third-party scripts, pinned GitHub Actions and Dependabot updates.
 
 ## Data and terms

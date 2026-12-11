@@ -234,14 +234,33 @@ const I18N_READY = setLang(LANG);
 
 // A light vibration on phones and tablets that support it (Android browsers; iOS Safari
 // has no vibration API). gap: least milliseconds between two pulses, for pointer moves.
-const HAPTIC = "vibrate" in navigator && matchMedia("(pointer: coarse)").matches;
+// In the Android app the page talks to the app through window.OpenTickerApp (save, share, vibrate).
+const APP = typeof window.OpenTickerApp === "object" && window.OpenTickerApp ? window.OpenTickerApp : null;
+const HAPTIC = !!APP || ("vibrate" in navigator && matchMedia("(pointer: coarse)").matches);
 let hapticAt = 0;
 function haptic(ms = 8, gap = 0) {
   if (!HAPTIC || PREFS.haptics === "off") return;
   const now = performance.now();
   if (now - hapticAt < gap) return;
   hapticAt = now;
-  try { navigator.vibrate(ms); } catch { /* blocked until the first tap */ }
+  try { APP ? APP.vibrate(ms) : navigator.vibrate(ms); } catch { /* blocked until the first tap */ }
+}
+
+// Saves an export (CSV or PNG). blob: a Blob or a data: URL. In the app the file goes to Downloads.
+async function saveFile(name, blob) {
+  name = String(name).replace(/[^A-Za-z0-9._-]+/g, "-");
+  if (APP) {
+    const url = typeof blob === "string" ? blob : await new Promise((ok, no) => {
+      const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob);
+    });
+    try { APP.saveFile(name, url.slice(url.indexOf(",") + 1)); } catch { /* the app refused it */ }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = typeof blob === "string" ? blob : URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  if (typeof blob !== "string") setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // The data the first screen needs is requested now, while the other scripts download.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Open Ticker</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">Open Ticker could not reach its server. Check your connection and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="saved">Saved to Downloads: %1$s</string>
+    <string name="save_failed">The file could not be saved.</string>
+    <string name="share">Share</string>
+</resources>

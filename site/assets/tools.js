@@ -530,6 +530,7 @@ function readShare(query) {
 async function shareList(name, keys) {
   const url = `${location.origin}/#/watchlist?share=${b64url(JSON.stringify({ n: name, k: keys }))}`;
   const title = `${name || t("watchlist")} · Open Ticker`;
+  if (APP) { try { APP.share(title, url); return; } catch { /* fall back below */ } }
   if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title, url }); return; } catch { /* closed */ } }
   try { await navigator.clipboard.writeText(url); alertBox(t("wl.copied")); } catch {
     openModal(t("wl.share"), `<p>${t("wl.copyHint")}</p><input class="wl-url" readonly value="${esc(url)}" aria-label="${t("wl.share")}">`, "");
@@ -849,9 +850,6 @@ async function renderPortfolio() {
     const lines = [["Symbol", "Name", "Date", "Quantity", "Buy price", "Last", "Value", "Gain"].join(",")];
     for (const l of lots) { const d = docs.get(l.key), [sym, name] = nameOf(l.key), px = d?.last ?? null;
       lines.push([sym, name, l.date, l.qty, l.price, px, px != null ? +(l.qty * px).toFixed(2) : "", px != null ? +(l.qty * (px - l.price)).toFixed(2) : ""].map(cell).join(",")); }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }));
-    a.download = `open-ticker-portfolio-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    saveFile(`open-ticker-portfolio-${new Date().toISOString().slice(0, 10)}.csv`, new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }));
   });
 }
