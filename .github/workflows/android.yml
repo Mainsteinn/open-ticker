@@ -57,11 +57,10 @@ jobs:
           V="${OT_VERSION_NAME#v}"
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/open-ticker-$V.apk"
-          cd out && sha256sum *.apk | tee SHA256SUMS.txt
-          echo "### APK" >> "$GITHUB_STEP_SUMMARY"; cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+          ls -l out
       - name: Attach APK to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" android/out/*.apk android/out/SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" android/out/*.apk --clobber -R "$GITHUB_REPOSITORY"

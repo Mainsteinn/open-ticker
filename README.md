@@ -62,7 +62,7 @@ The app holds no API keys. It reads the same prebuilt data as the site, and keys
 <details>
 <summary><strong>Security and signature check</strong></summary>
 
- The app asks only for internet and vibration, and keeps its data out of backups. Its pages carry the same Content Security Policy as the website. Data comes only from the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), the web view cannot read your files, and the page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
+ The app asks only for internet and vibration, and keeps its data out of backups. Its pages carry the same Content Security Policy as the website. Data comes only from the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), the web view cannot read your files, and the page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key. The signing certificate's SHA-256 is
 
 ```
 88:2A:5E:B4:74:F8:39:4B:F3:9A:A1:15:DC:CA:EC:86:46:9C:48:44:82:EF:FC:24:3F:D5:5B:1C:01:27:94:41
