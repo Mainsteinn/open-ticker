@@ -1,5 +1,5 @@
 name: Bug report
-description: Something on the site does not work as expected
+description: Something on the site or in the Android app does not work as expected
 labels: [bug]
 body:
   - type: textarea
@@ -17,8 +17,8 @@ body:
   - type: input
     id: device
     attributes:
-      label: Device and browser
-      description: For example iPhone 15, Safari; or Windows, Chrome
+      label: Device, and browser or app version
+      description: For example iPhone 15, Safari; Windows, Chrome; or Pixel 8, Android app 1.1.0
   - type: textarea
     id: shots
     attributes:

@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.1.0 (2026-12-11)
+## v1.1.0 (2026-12-14)
 
 **Android app**
 - Open Ticker is now an Android app (Android 8 and later). The APK is attached to each release, built and signed by GitHub Actions.
