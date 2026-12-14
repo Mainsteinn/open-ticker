@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private View offline;
+    private TextView offlineDetail;
     private AppBridge bridge;
     private OnBackInvokedCallback backCallback;
 
@@ -111,7 +112,10 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) offline.setVisibility(View.VISIBLE);
+                if (!req.isForMainFrame()) return;
+                // The error code helps tell a lost connection from a blocked address.
+                offlineDetail.setText(String.valueOf(err.getDescription()));
+                offline.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -179,9 +183,33 @@ public final class MainActivity extends Activity {
             offline.setVisibility(View.GONE);
             web.reload();
         });
+        Button browser = new Button(this);
+        browser.setText(R.string.open_browser);
+        browser.setTextColor(getColor(R.color.ink));
+        browser.setBackgroundColor(Color.TRANSPARENT);
+        browser.setOnClickListener(v -> {
+            String url = web.getUrl();
+            Uri u = Uri.parse(url != null && isOurs(Uri.parse(url)) ? url : HOME);
+            // Send it to the browser itself, or Android would hand the link back to this app.
+            Intent view = new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE);
+            view.setSelector(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER));
+            try {
+                startActivity(view);
+            } catch (ActivityNotFoundException ignored) {
+                // No browser installed.
+            }
+        });
+        offlineDetail = new TextView(this);
+        offlineDetail.setTextSize(12);
+        offlineDetail.setTextColor(getColor(R.color.ink));
+        offlineDetail.setAlpha(0.6f);
+        offlineDetail.setGravity(Gravity.CENTER);
+        offlineDetail.setPadding(0, pad / 2, 0, 0);
         box.addView(title);
         box.addView(text);
         box.addView(retry);
+        box.addView(browser);
+        box.addView(offlineDetail);
         return box;
     }
 

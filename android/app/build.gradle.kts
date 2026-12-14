@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("OT_VERSION_CODE") ?: "1").toInt()
-        versionName = (System.getenv("OT_VERSION_NAME") ?: "1.1.0").removePrefix("v")
+        versionName = (System.getenv("OT_VERSION_NAME") ?: "1.1.1").removePrefix("v")
     }
 
     signingConfigs {
@@ -46,4 +46,9 @@ android {
     buildFeatures { buildConfig = true }
     // Do not embed the dependency list (a signed blob anyone can read) in the APK.
     dependenciesInfo { includeInApk = false; includeInBundle = false }
+}
+
+dependencies {
+    // Opens the site in the phone's browser engine as a full-screen app (Trusted Web Activity).
+    implementation("androidx.browser:browser:1.10.0")
 }

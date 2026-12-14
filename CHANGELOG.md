@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1 (2026-12-14)
+
+**Android app**
+- The app now opens the site full screen in the phone's browser engine (Trusted Web Activity). It connects the same way the browser does, which fixes "No connection" on networks where the browser can open the site but the app could not.
+- When no suitable browser is installed, the app's own web view is still used. Its offline screen now also has **Open in browser** and shows the error code.
+
 ## v1.1.0 (2026-12-14)
 
 **Android app**

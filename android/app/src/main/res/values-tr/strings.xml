@@ -6,4 +6,5 @@
     <string name="saved">İndirilenler klasörüne kaydedildi: %1$s</string>
     <string name="save_failed">Dosya kaydedilemedi.</string>
     <string name="share">Paylaş</string>
+    <string name="open_browser">Tarayıcıda aç</string>
 </resources>
