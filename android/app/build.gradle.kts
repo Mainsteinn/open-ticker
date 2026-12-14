@@ -17,6 +17,10 @@ android {
         targetSdk = 36
         versionCode = (System.getenv("OT_VERSION_CODE") ?: "1").toInt()
         versionName = (System.getenv("OT_VERSION_NAME") ?: "1.1.1").removePrefix("v")
+        // The site's address: its pages ship in the app, its data comes from here.
+        val siteHost = System.getenv("OT_SITE_HOST") ?: "open-ticker.pages.dev"
+        buildConfigField("String", "SITE_HOST", "\"$siteHost\"")
+        manifestPlaceholders["siteHost"] = siteHost
     }
 
     signingConfigs {
@@ -48,7 +52,3 @@ android {
     dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
 
-dependencies {
-    // Opens the site in the phone's browser engine as a full-screen app (Trusted Web Activity).
-    implementation("androidx.browser:browser:1.10.0")
-}

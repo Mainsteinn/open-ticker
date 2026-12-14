@@ -6,13 +6,6 @@
     <!-- Short taps of feedback on phones, as on the website (setting: Haptic feedback). -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Find browsers that can show the site as an app (Android 11 and later). -->
-    <queries>
-        <intent>
-            <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
-    </queries>
-
     <application
         android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
@@ -30,13 +23,12 @@
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
 
-        <!-- Start: opens the site in the phone's browser engine as a full-screen app. Browsers
-             keep up with network changes (for example encrypted connection setup) that an
-             embedded web view gets later. Falls back to MainActivity when no browser can. -->
         <activity
-            android:name=".LauncherActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.OpenTicker.Launch">
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -47,16 +39,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="open-ticker.pages.dev" />
+                <data android:scheme="https" android:host="${siteHost}" />
             </intent-filter>
         </activity>
-
-        <!-- The site in the app's own hardened web view, used when no browser is available. -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
-            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

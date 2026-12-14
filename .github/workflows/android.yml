@@ -5,9 +5,9 @@ name: Android
 on:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "site/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "site/**", ".github/workflows/android.yml"]
   release:
     types: [published]
   workflow_dispatch:
@@ -51,7 +51,8 @@ jobs:
           OT_VERSION_NAME: ${{ github.event_name == 'release' && github.event.release.tag_name || format('dev.{0}', github.run_number) }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          chmod +x gradlew
+          chmod +x gradlew sync-site.sh
+          ./sync-site.sh "${GITHUB_SHA:0:10}"
           ./gradlew --no-daemon assembleRelease lintRelease
           V="${OT_VERSION_NAME#v}"
           mkdir -p out

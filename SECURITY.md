@@ -14,8 +14,7 @@ Please report security problems privately, not in a public issue: open the repos
 ## What the Android app does to stay safe
 
 - Two permissions only: internet and vibration. No access to files, contacts, location, camera or microphone.
-- The app opens the site full screen in the phone's browser engine (Trusted Web Activity). The browser does so only after it has checked that `/.well-known/assetlinks.json` names this app's signing key, and the page keeps the browser's own protections.
-- When no suitable browser is installed, the app's own web view is used. Only https://open-ticker.pages.dev loads inside it. Plain HTTP is refused, only the system's certificate authorities are trusted, and Safe Browsing is on. Every other link opens in the browser.
+- The site's pages, scripts and styles are built into the app and served with the website's own Content Security Policy. Only https://open-ticker.pages.dev loads inside the app, and only for data and logos. Plain HTTP is refused, only the system's certificate authorities are trusted, and Safe Browsing is on. Every other link opens in the browser.
 - The web view cannot open local files or content, cannot open pop-up windows, and allows no third-party cookies. Debugging is off in release builds.
 - The page can call three functions of the app and nothing else: save a CSV or PNG to Downloads (name and size checked), share a link to the site, and a short vibration. They refuse to work for any other page.
 - The app's data is excluded from cloud backups and device transfers.

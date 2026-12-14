@@ -51,19 +51,18 @@
 
 Download `open-ticker-<version>.apk` from the [latest release](https://github.com/Mainsteinn/open-ticker/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager. Android 8 or later is needed.
 
-The app opens the site full screen in your phone's browser engine (a Trusted Web Activity), so it connects the same way your browser does:
+The app is standalone: every page, script and style of the site is built into it, so it opens instantly without a browser. Only market data and logos come from the network, and the last data seen stays available offline.
 
-- Exports (list and portfolio CSV, chart PNG) are saved to **Downloads**.
+- Exports (list and portfolio CSV, chart PNG) are saved straight to **Downloads**.
 - Share links open the Android share sheet, and taps give light haptic feedback.
 - Links to open-ticker.pages.dev open in the app; every other link opens in your browser.
-- On a phone without a suitable browser, the app uses its own hardened web view, with a **Try again** and **Open in browser** screen when the site cannot be reached.
 
 The app holds no API keys. It reads the same prebuilt data as the site, and keys you add yourself under **Use your own API keys** stay on your phone.
 
 <details>
 <summary><strong>Security and signature check</strong></summary>
 
- The app asks only for internet and vibration, and keeps its data out of backups. The browser shows the site full screen only after checking that the site's [`/.well-known/assetlinks.json`](site/.well-known/assetlinks.json) names this app's signing key; the page then runs with the browser's own protections. The fallback web view loads nothing but the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), cannot read your files, and the page can reach it only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
+ The app asks only for internet and vibration, and keeps its data out of backups. Its pages carry the same Content Security Policy as the website. Data comes only from the site over HTTPS (no plain HTTP, system certificates only, Safe Browsing on), the web view cannot read your files, and the page can reach the app only through three checked functions: save a CSV or PNG, share a link to the site, vibrate. Release APKs are built by [GitHub Actions](.github/workflows/android.yml) from this repository, shrunk with R8 and signed with the project key; each release lists the APK's SHA-256. The signing certificate's SHA-256 is
 
 ```
 88:2A:5E:B4:74:F8:39:4B:F3:9A:A1:15:DC:CA:EC:86:46:9C:48:44:82:EF:FC:24:3F:D5:5B:1C:01:27:94:41
@@ -163,7 +162,7 @@ flowchart LR
 - `scripts/build_data.py` collects the data with the Python standard library and reads earlier history back from the live site, so each run only adds what is new.
 - A push that does not change `scripts/build_data.py` reuses the data built last time, so code changes are live within minutes. The scheduled run and **Run workflow** always build fresh data.
 - `site/` is the website. `functions/` renders instrument pages such as `/s/AAPL` for search engines and link previews.
-- `android/` is the app: a small Java WebView shell with no libraries beyond the Android SDK. Publishing a release on GitHub builds the signed APK and attaches it. To sign your copy's APKs, create a key with `keytool` and add it as the secrets `KEYSTORE_B64` (the keystore in Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`; then put its fingerprint in `site/.well-known/assetlinks.json`.
+- `android/` is the app: a small Java app with no libraries beyond the Android SDK. `android/sync-site.sh` copies `site/` into it before each build, so the app always matches the site. Publishing a release on GitHub builds the signed APK and attaches it. To sign your copy's APKs, create a key with `keytool` and add it as the secrets `KEYSTORE_B64` (the keystore in Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`; then put its fingerprint in `site/.well-known/assetlinks.json`.
 - Security: a strict Content-Security-Policy, no third-party scripts, pinned GitHub Actions and Dependabot updates.
 
 ## Data and terms

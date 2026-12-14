@@ -17,6 +17,7 @@ import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,13 +34,14 @@ import android.window.OnBackInvokedDispatcher;
  * portfolio, encrypted keys) in this app's private storage, which is excluded from backups.
  */
 public final class MainActivity extends Activity {
-    static final String HOST = "open-ticker.pages.dev";
+    static final String HOST = BuildConfig.SITE_HOST;
     static final String HOME = "https://" + HOST + "/";
 
     private WebView web;
     private View offline;
     private TextView offlineDetail;
     private AppBridge bridge;
+    private SiteAssets site;
     private OnBackInvokedCallback backCallback;
 
     static boolean isOurs(Uri u) {
@@ -89,9 +91,24 @@ public final class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " OpenTickerApp/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
+        site = new SiteAssets(getAssets());
+        // The service worker's own requests (offline cache) are answered the same way.
+        if (Build.VERSION.SDK_INT >= 24) {
+            android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest req) {
+                    return site.intercept(req);
+                }
+            });
+        }
         bridge = new AppBridge(this);
         web.addJavascriptInterface(bridge, "OpenTickerApp");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return site.intercept(req);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -138,13 +155,17 @@ public final class MainActivity extends Activity {
 
     private static String startUrl(Intent intent) {
         Uri data = intent == null ? null : intent.getData();
-        return isOurs(data) ? data.toString() : HOME;
+        if (!isOurs(data)) return HOME;
+        // Instrument links (/s/AAPL, /c/bitcoin, /m/gold) open the same page inside the app.
+        String path = data.getPath();
+        if (path != null && path.matches("/[scm]/[^/]+")) return HOME + "#" + path;
+        return data.toString();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (isOurs(intent.getData())) web.loadUrl(intent.getData().toString());
+        if (isOurs(intent.getData())) web.loadUrl(startUrl(intent));
     }
 
     private void openOutside(Uri u) {
