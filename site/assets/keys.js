@@ -392,6 +392,10 @@ function updateKeyButton() {
   const n = Object.keys(KEYS).length;
   keyBtn.classList.toggle("on", n > 0);
   keyBtn.dataset.n = n || "";
+  // In the Android app the data-sources notice shows only once the user has added keys of
+  // their own; the website always shows it.
+  const src = document.getElementById("btn-sources");
+  if (src) src.hidden = !!APP && n === 0 && !vaultExists();
 }
 
 function showKeys() {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Android app: the Data sources notice in the footer appears once you have added API keys of your own. The website always shows it.
+
 ## v1.1.1 (2026-12-14)
 
 **Android app**
