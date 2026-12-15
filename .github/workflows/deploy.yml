@@ -2,12 +2,11 @@ name: Update data and deploy
 
 on:
   schedule:
-    # 02:23 UTC, Tuesday to Saturday. The free Massive plan publishes a trading
-    # day's closes at 8:15 PM New York time, which is 01:15 UTC in winter.
-    # GitHub can delay or drop scheduled runs at busy times, so a second run at 07:41
-    # checks the live site and builds only if the first one did not.
-    - cron: "23 2 * * 2-6"
-    - cron: "41 7 * * 2-6"
+    # Every two hours from 02:23 to 22:23 UTC, Tuesday to Saturday. The free Massive plan
+    # publishes a trading day's closes at 8:15 PM New York time (01:15 UTC in winter).
+    # GitHub often delays or drops scheduled runs, so several runs are planned; each one
+    # first checks the live site (a few seconds) and builds only when new data is due.
+    - cron: "23 2-22/2 * * 2-6"
   push:
     branches: [main]
   workflow_dispatch:
@@ -21,26 +20,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The backup run goes ahead only when the live data is older than the last weekday.
+  # Decides whether new market data is due: the live data is older than the last trading
+  # day whose closes are published, and no build has run since they were published (so a
+  # market holiday costs one build, not one per scheduled run). A push then also rebuilds.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     outputs:
       build: ${{ steps.fresh.outputs.build }}
+      refresh: ${{ steps.fresh.outputs.refresh }}
     steps:
       - id: fresh
         env:
-          BACKUP: ${{ github.event_name == 'schedule' && github.event.schedule == '41 7 * * 2-6' }}
+          EVENT: ${{ github.event_name }}
           SITE_URL: ${{ vars.SITE_URL || (github.repository == 'Mainsteinn/open-ticker' && 'https://open-ticker.pages.dev' || '') }}
         run: |
-          if [ "$BACKUP" != "true" ] || [ -z "$SITE_URL" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          live="$(curl -fsS --max-time 20 "$SITE_URL/data/index.json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("asOf",""))' || true)"
-          want="$(python3 -c 'import datetime as d; t=d.date.today()-d.timedelta(days=1)
-          while t.weekday()>4: t-=d.timedelta(days=1)
-          print(t.isoformat())')"
-          echo "Live data: ${live:-unknown}, expected: $want"
-          if [ -n "$live" ] && [ "$live" \> "$want" -o "$live" = "$want" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$SITE_URL" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"; echo "refresh=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          due="$(curl -fsS --max-time 20 "$SITE_URL/data/index.json" | python3 -c '
+          import datetime as d, json, sys
+          try: j = json.load(sys.stdin)
+          except Exception: print("true"); sys.exit()
+          now = d.datetime.now(d.timezone.utc)
+          day = now.date()
+          while True:
+              published = d.datetime.combine(day + d.timedelta(days=1), d.time(1, 30), d.timezone.utc)
+              if day.weekday() < 5 and published <= now: break
+              day -= d.timedelta(days=1)
+          as_of = j.get("asOf", "")
+          generated = j.get("generated", "")
+          print("Live data:", as_of, "built", generated, "| latest closes:", day, "published", published.isoformat(), file=sys.stderr)
+          stale = as_of < day.isoformat() and generated < published.strftime("%Y-%m-%dT%H:%M:%SZ")
+          print("true" if stale else "false")' || echo true)"
+          echo "refresh=$due" >> "$GITHUB_OUTPUT"
+          # A push always deploys (with new data when due); a scheduled run only when due.
+          if [ "$EVENT" = push ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=$due" >> "$GITHUB_OUTPUT"; fi
 
   build-deploy:
     needs: check
@@ -62,7 +78,7 @@ jobs:
       # changes go live in a few minutes. The cache key carries the builder's hash.
       - name: Restore built data
         id: data
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && needs.check.outputs.refresh != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
