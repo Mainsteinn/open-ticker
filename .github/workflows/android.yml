@@ -37,6 +37,27 @@ jobs:
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Release tags look like v1.2.3; this release is tagged '$TAG'"; exit 1
           fi
+      - name: Read the app version
+        id: app
+        working-directory: android
+        run: |
+          G=app/build.gradle.kts
+          NAME=$(sed -nE 's/^ *versionName = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' $G)
+          CODE=$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' $G)
+          IFS=. read -r A B C <<< "$NAME"
+          if [ -z "$NAME" ] || [ "$CODE" != "$((A * 10000 + B * 100 + C))" ]; then
+            echo "::error::$G: versionCode must be major*10000 + minor*100 + patch of versionName (now $NAME / $CODE)"; exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - name: Check that the release tag matches the app version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          NAME: ${{ steps.app.outputs.name }}
+        run: |
+          if [ "$TAG" != "v$NAME" ]; then
+            echo "::error::The release is tagged $TAG but android/app/build.gradle.kts says $NAME; update versionName/versionCode first"; exit 1
+          fi
       - name: Restore signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -55,14 +76,13 @@ jobs:
           OT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           OT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           OT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          OT_VERSION_CODE: ${{ github.run_number }}
-          OT_VERSION_NAME: ${{ github.event_name == 'release' && github.event.release.tag_name || format('dev.{0}', github.run_number) }}
+          OT_VERSION_SUFFIX: ${{ github.event_name != 'release' && format('-dev.{0}', github.run_number) || '' }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           chmod +x gradlew sync-site.sh
           ./sync-site.sh "${GITHUB_SHA:0:10}"
           ./gradlew --no-daemon assembleRelease lintRelease
-          V="${OT_VERSION_NAME#v}"
+          V="${{ github.event_name == 'release' && steps.app.outputs.name || format('{0}-dev.{1}', steps.app.outputs.name, github.run_number) }}"
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/open-ticker-$V.apk"
           ls -l out
