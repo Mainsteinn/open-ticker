@@ -1,0 +1,14 @@
+Open Ticker shows prices, charts and technical analysis for US stocks, ETFs, cryptocurrencies and commodities. No account, no ads, no tracking.
+
+The app is standalone: every page, script and style is built into the APK, so it opens instantly without a browser. Only market data and company logos are downloaded, from the project's own static site, and the last data seen stays available offline.
+
+<b>Features</b>
+<ul>
+<li>Interactive price charts with technical indicators</li>
+<li>Watchlist and portfolio, stored only on your phone</li>
+<li>Export lists and portfolios as CSV and charts as PNG, saved to Downloads</li>
+<li>Optional: add your own API keys for supported data providers. Keys stay on the device and are sent only to the provider you chose.</li>
+</ul>
+
+<b>Privacy</b>
+The app asks only for internet and vibration. It holds no API keys of its own, uses no analytics and keeps its data out of backups.

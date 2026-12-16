@@ -1,0 +1,1 @@
+Standalone app: the site's pages are built into the APK and open without a browser.
