@@ -1,0 +1,1 @@
+Version numbers now come from the source code, ready for F-Droid.
